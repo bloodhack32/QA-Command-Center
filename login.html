@@ -2,6 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2215%22%20fill%3D%22%231a2236%22/%3E%3Crect%20x%3D%2210%22%20y%3D%2211%22%20width%3D%2236%22%20height%3D%2245%22%20rx%3D%225%22%20fill%3D%22%23fefcf7%22/%3E%3Crect%20x%3D%2220%22%20y%3D%227%22%20width%3D%2216%22%20height%3D%228%22%20rx%3D%223%22%20fill%3D%22%239a7535%22/%3E%3Cpath%20d%3D%22M18%2031V26M26%2031V20M34%2031V23%22%20stroke%3D%22%239a7535%22%20stroke-width%3D%225%22/%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%230f9f8f%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M15%2039l3%203%205-6M15%2049l3%203%205-6%22/%3E%3C/g%3E%3Cpath%20d%3D%22M27%2040h11M27%2050h6%22%20stroke%3D%22%231a2236%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22/%3E%3Ccircle%20cx%3D%2247%22%20cy%3D%2247%22%20r%3D%2214%22%20fill%3D%22%23e11d48%22%20stroke%3D%22%231a2236%22%20stroke-width%3D%223%22/%3E%3Cg%20stroke%3D%22%23fff%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M42%2043l-4-2M42%2048h-5M42%2052l-4%202M52%2043l4-2M52%2048h5M52%2052l4%202%22/%3E%3C/g%3E%3Cellipse%20cx%3D%2247%22%20cy%3D%2249%22%20rx%3D%225%22%20ry%3D%227%22%20fill%3D%22%23fff%22/%3E%3Ccircle%20cx%3D%2247%22%20cy%3D%2240%22%20r%3D%223.5%22%20fill%3D%22%23fff%22/%3E%3C/svg%3E">
 <title>Masuk - QA Command Center</title>
 <style>
 :root{color-scheme:light dark}
@@ -10,14 +11,28 @@ main{width:100%;max-width:340px}
 input,button{width:100%;box-sizing:border-box;padding:11px;margin:5px 0;font-size:15px;border-radius:8px;border:1px solid #8886}
 button{cursor:pointer;background:#2563eb;color:#fff;border:0}
 a{cursor:pointer;color:#3b82f6}
+/* Tema krem & emas, senada dengan QA Command Center */
+:root{color-scheme:light}
+body{color:#1a2236;background-color:#f5f1e8;background-image:radial-gradient(circle at 12% 8%,#c9a45c33,transparent 38%),radial-gradient(circle at 90% 92%,#14b8a626,transparent 40%),repeating-conic-gradient(#8a6a2f0a 0 25%,transparent 0 50%);background-size:auto,auto,48px 48px}
+main{max-width:380px;background:#fefcf7;border:1px solid #e3d8c3;border-radius:18px;padding:28px;box-sizing:border-box;box-shadow:0 18px 40px -18px #6b521f55}
+h2{margin-top:0}
+input{background:#fffefb;color:#1a2236;border-color:#dccfb4}
+input:focus-visible,button:focus-visible{outline:2px solid #9a7535;outline-offset:1px}
+button{background:#9a7535;font-weight:700}
+button:hover{filter:brightness(1.07)}
+#eye{color:#7d5f2a}
+a{color:#7d5f2a;font-weight:600}
+.brand{display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:18px}
+.brand strong{font-size:19px}
 </style>
 </head>
 <body>
 <main>
+<div class="brand"><svg width="84" height="84" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#1a2236"/><rect x="10" y="11" width="36" height="45" rx="5" fill="#fefcf7"/><rect x="20" y="7" width="16" height="8" rx="3" fill="#9a7535"/><path d="M18 31V26M26 31V20M34 31V23" stroke="#9a7535" stroke-width="5"/><g fill="none" stroke="#0f9f8f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 39l3 3 5-6M15 49l3 3 5-6"/></g><path d="M27 40h11M27 50h6" stroke="#1a2236" stroke-width="3" stroke-linecap="round"/><circle cx="47" cy="47" r="14" fill="#e11d48" stroke="#1a2236" stroke-width="3"/><g stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M42 43l-4-2M42 48h-5M42 52l-4 2M52 43l4-2M52 48h5M52 52l4 2"/></g><ellipse cx="47" cy="49" rx="5" ry="7" fill="#fff"/><circle cx="47" cy="40" r="3.5" fill="#fff"/></svg><strong>QA Command Center</strong></div>
 <h2 id="title">Masuk</h2>
 <input id="email" type="email" placeholder="Gmail" autocomplete="username">
 <div id="regBox" hidden><button id="btnOtp">Kirim OTP ke Gmail</button><input id="otp" inputmode="numeric" maxlength="6" placeholder="Kode OTP"></div>
-<div style="position:relative"><input style="padding-right:110px" id="pass" type="password" placeholder="Password (min. 8 karakter)"><button type="button" id="eye" aria-pressed="false" style="position:absolute;right:4px;top:50%;transform:translateY(-50%);width:auto;margin:0;padding:6px 8px;font-size:13px;background:none;color:#3b82f6">Tampilkan</button></div>
+<div style="position:relative"><input style="padding-right:110px" id="pass" type="password" placeholder="Password (min. 8 karakter)"><button type="button" id="eye" aria-pressed="false" style="position:absolute;right:4px;top:50%;transform:translateY(-50%);width:auto;margin:0;padding:6px 8px;font-size:13px;background:none;color:#7d5f2a">Tampilkan</button></div>
 <button id="btnGo">Masuk</button>
 <p id="msg" role="status"></p>
 <a id="swap">Daftar / lupa password</a>
