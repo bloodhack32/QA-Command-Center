@@ -1524,7 +1524,7 @@
               <tr class="text-[10px] font-bold uppercase tracking-wide" style="border-bottom: 1px solid var(--border-strong);">
                 <th class="py-1.5 px-2.5 whitespace-nowrap sticky left-0 z-20 sticky-col-cell" style="border-right: 1px solid var(--border-subtle);">1. TC ID</th>
                 <th class="py-1.5 px-2.5 whitespace-nowrap">2. Platform</th>
-                <th class="py-1.5 px-2.5 whitespace-nowrap">3. Module</th>
+                <th class="py-1.5 px-2.5 whitespace-nowrap min-w-[280px]">3. Module</th>
                 <th class="py-1.5 px-2.5 whitespace-nowrap">4. Scenario</th>
                 <th class="py-1.5 px-2.5 whitespace-nowrap">5. Priority</th>
                 <th class="py-1.5 px-2.5 whitespace-nowrap min-w-[220px]">6. Title / Objective</th>
@@ -3674,7 +3674,7 @@ function json_(obj) {
               <td class="py-2.5 px-3.5 max-w-[170px]">
                 <div class="truncate font-medium" title="${escapeHtml(platformText)}">${escapeHtml(platformText)}</div>
               </td>
-              <td class="py-2.5 px-3.5 min-w-[140px]"><div class="line-clamp-2">${escapeHtml(rec.module || '-')}</div></td>
+              <td class="py-2.5 px-3.5 min-w-[280px]"><div class="line-clamp-2">${escapeHtml(rec.module || '-')}</div></td>
               <td class="py-2.5 px-3.5 max-w-[180px]">
                 <div class="line-clamp-2" title="${escapeHtml(rec.scenario || '')}">${escapeHtml(rec.scenario || '-')}</div>
               </td>
