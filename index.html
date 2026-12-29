@@ -26,22 +26,21 @@
     });
   }
   document.addEventListener('DOMContentLoaded', function () {
+    var role = s.role === 'admin' ? 'Admin' : 'Review';
     var bar = document.createElement('button');
-    bar.textContent = (s.role === 'admin' ? 'Admin' : 'Review (hanya lihat)') + ' · Keluar';
-    bar.title = s.email;
-    bar.style.cssText = 'padding:7px 12px;border-radius:20px;border:0;background:#334155;color:#fff;font-size:12px;white-space:nowrap;cursor:pointer';
+    bar.type = 'button';
+    bar.id = 'btnKeluar';
+    bar.className = 'obs-theme-toggle';
+    bar.title = 'Keluar (' + s.email + ')';
+    bar.setAttribute('aria-label', 'Keluar dari akun ' + role);
+    bar.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span class="qa-exit-label">Keluar · ' + role + '</span>';
     bar.onclick = function () { call('logout', []).catch(function () {}).then(keluar); };
     READ.push('logout');
-    // Baris tipis di bagian atas halaman utama: email di kiri tombol Keluar
-    var row = document.createElement('div');
-    row.style.cssText = 'display:flex;justify-content:flex-end;align-items:center;gap:10px;padding:6px 12px;flex:0 0 auto;font-size:12px';
-    var who = document.createElement('span');
-    who.textContent = s.email;
-    who.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.75';
-    row.appendChild(who);
-    row.appendChild(bar);
-    var main = document.querySelector('.obs-main');
-    main.insertBefore(row, main.firstChild);
+    var css = document.createElement('style');
+    css.textContent = '.obs-shell.is-collapsed #btnKeluar .qa-exit-label{display:none}';
+    document.head.appendChild(css);
+    var theme = document.getElementById('btnToggleTheme');
+    theme.parentNode.insertBefore(bar, theme.nextSibling);
   });
   function runner(ok, fail) {
     return new Proxy({}, { get: function (_, p) {
