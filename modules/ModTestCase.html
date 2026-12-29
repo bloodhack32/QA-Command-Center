@@ -1508,13 +1508,16 @@
             </button>
           </div>
         </div>
+        <!-- Kontrol Geser Horizontal (sama seperti Bug Report) -->
+        <div id="qaScrollBar">
+          <button type="button" data-dir="-1" title="Klik atau tahan untuk geser tabel ke kiri">◀ Kiri</button>
+          <button type="button" data-dir="1" title="Klik atau tahan untuk geser tabel ke kanan">Kanan ▶</button>
+          <span id="qaScrollPos">Posisi 0%</span>
+          <div id="qaScrollTrack" role="scrollbar" tabindex="0" aria-label="Geser tabel ke kiri atau kanan" aria-controls="tableScrollContainer" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" class="custom-hscroll-track">
+            <div id="qaScrollThumb" class="custom-hscroll-thumb" aria-hidden="true"></div>
+          </div>
         </div>
 
-        <!-- Scrollbar Horizontal Atas -->
-        <div id="topTableScrollbar" class="overflow-x-auto overflow-y-hidden border-b"
-          style="background-color: var(--bg-surface-muted); border-color: var(--border-subtle);"
-          aria-label="Penggeser horizontal tabel atas">
-          <div id="topTableScrollbarSpacer" style="height: 12px; min-width: 1780px;"></div>
         </div>
 
         <!-- Tabel Scroll Horizontal & Vertikal (Urutan 1-18 Selaras dengan Form & Tab Test Case) -->
@@ -3272,31 +3275,25 @@ function json_(obj) {
 
       function syncTopScrollbarMetrics() {
         if (!el.topTableScrollbar || !el.topTableScrollbarSpacer || !el.tableScrollContainer) return;
-        const tableWidth = el.tcMainTable ? el.tcMainTable.scrollWidth : el.tableScrollContainer.scrollWidth;
-        el.topTableScrollbarSpacer.style.width = `${Math.max(tableWidth, el.tableScrollContainer.clientWidth, 1780)}px`;
+        const top = el.topTableScrollbar, box = el.tableScrollContainer;
+        el.topTableScrollbarSpacer.style.width = `${top.clientWidth + box.scrollWidth - box.clientWidth}px`;
       }
 
-      let isSyncingScroll = false;
+      let syncedTopLeft = 0;
 
       function bindHorizontalScrollSync() {
         if (!el.topTableScrollbar || !el.tableScrollContainer) return;
+        const top = el.topTableScrollbar, box = el.tableScrollContainer;
 
-        el.topTableScrollbar.addEventListener('scroll', () => {
-          if (isSyncingScroll) return;
-          isSyncingScroll = true;
-          requestAnimationFrame(() => {
-            el.tableScrollContainer.scrollLeft = el.topTableScrollbar.scrollLeft;
-            isSyncingScroll = false;
-          });
+        top.addEventListener('scroll', () => {
+          if (Math.abs(top.scrollLeft - syncedTopLeft) <= 1) return;
+          syncedTopLeft = top.scrollLeft;
+          box.scrollLeft = top.scrollLeft;
         }, { passive: true });
 
-        el.tableScrollContainer.addEventListener('scroll', () => {
-          if (isSyncingScroll) return;
-          isSyncingScroll = true;
-          requestAnimationFrame(() => {
-            el.topTableScrollbar.scrollLeft = el.tableScrollContainer.scrollLeft;
-            isSyncingScroll = false;
-          });
+        box.addEventListener('scroll', () => {
+          top.scrollLeft = box.scrollLeft;
+          syncedTopLeft = top.scrollLeft;
         }, { passive: true });
 
         if (typeof ResizeObserver === 'function' && el.tcMainTable) {
@@ -6308,31 +6305,85 @@ window.addEventListener('message',function(e){if(e.data&&e.data.qaCursor)window.
 })();
 </script>
 <style>
-#qaScrollBar{position:sticky;bottom:0;z-index:25;display:flex;align-items:center;gap:10px;padding:10px 18px;font-size:13px;background:var(--bg-surface);border-top:1px solid var(--border-subtle);color:var(--text-secondary)}
-#qaScrollBar button{padding:7px 14px;border-radius:12px;border:1px solid var(--border-subtle);background:var(--bg-surface-muted);color:var(--text-primary);font-weight:700;cursor:pointer;white-space:nowrap}
-#qaScrollBar input{flex:1;min-width:60px;cursor:pointer;accent-color:#a8833f}
-#qaScrollBar button{border-radius:999px;transition:transform .15s,filter .15s,box-shadow .15s;user-select:none;touch-action:none}
+#qaScrollBar{display:flex;align-items:center;gap:6px;padding:6px 12px;font-size:11px;background:var(--bg-surface);border-bottom:1px solid var(--border-subtle);color:var(--text-secondary)}
+#qaScrollPos{white-space:nowrap;min-width:66px;margin-left:2px;font-weight:500}
+#qaScrollTrack{flex:1;min-width:40px;margin-left:4px}
+.custom-hscroll-track {
+        position: relative;
+        height: 12px;
+        border-radius: 9999px;
+        background-color: var(--bg-subtle);
+        border: 1px solid var(--border-color);
+        touch-action: none;
+        user-select: none;
+        cursor: pointer;
+        overflow: hidden;
+        scroll-behavior: auto !important;
+      }
+.custom-hscroll-thumb {
+        position: absolute;
+        top: 1px;
+        bottom: 1px;
+        left: 0;
+        min-width: 36px;
+        border-radius: 9999px;
+        background: var(--accent);
+        background-image: var(--accent-grad, none);
+        cursor: grab;
+        will-change: transform, width;
+        transition: box-shadow 0.14s ease, filter 0.14s ease;
+      }
+.custom-hscroll-thumb:hover,
+      .custom-hscroll-thumb.is-dragging {
+        cursor: grabbing;
+        filter: brightness(1.06);
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 28%, transparent);
+      }
+#tableScrollContainer::-webkit-scrollbar:horizontal{height:0}
+#qaScrollBar button{padding:4px 10px;font-size:11px;border:1px solid var(--border-subtle);background:var(--bg-surface-muted);color:var(--text-primary);font-weight:600;cursor:pointer;white-space:nowrap}
+#qaScrollBar button{border-radius:8px;transition:transform .15s,filter .15s,box-shadow .15s;user-select:none;touch-action:none}
 #qaScrollBar button:hover{filter:brightness(1.04);box-shadow:0 2px 8px #0002}
 #qaScrollBar button:active{transform:scale(.95)}
 .qa-grab{cursor:grab}.qa-grabbing{cursor:grabbing;user-select:none}
-#qaScrollPos{white-space:nowrap;min-width:90px}
 </style>
 <script>
 (function () {
   var table = document.getElementById('tcMainTable');
   if (!table) return;
   var box = table.parentElement;
-  var bar = document.createElement('div');
-  bar.id = 'qaScrollBar';
-  bar.innerHTML = '<button type="button" data-dir="-1">◀ Kiri</button><button type="button" data-dir="1">Kanan ▶</button><span id="qaScrollPos"></span><input type="range" min="0" max="100" step="0.1" value="0" aria-label="Geser tabel ke kiri atau kanan">';
-  box.parentNode.insertBefore(bar, box.nextSibling);
-  var slider = bar.querySelector('input'), pos = bar.querySelector('#qaScrollPos');
-  function max() { return box.scrollWidth - box.clientWidth; }
+  var bar = document.getElementById('qaScrollBar');
+  if (!bar) return;
+  var track = document.getElementById('qaScrollTrack'), thumb = document.getElementById('qaScrollThumb'), label = document.getElementById('qaScrollPos');
+  function maxScroll() { return Math.max(0, box.scrollWidth - box.clientWidth); }
   function update() {
-    var p = max() > 0 ? Math.round(box.scrollLeft / max() * 100) : 0;
-    slider.value = p;
-    pos.textContent = 'Posisi ' + p + '%';
+    var m = maxScroll(), r = m ? Math.min(1, box.scrollLeft / m) : 0, tw = track.clientWidth;
+    var w = Math.max(36, Math.min(tw, Math.round(tw * box.clientWidth / (box.scrollWidth || 1))));
+    thumb.style.width = w + 'px';
+    thumb.style.transform = 'translate3d(' + Math.round((tw - w) * r) + 'px,0,0)';
+    label.textContent = 'Posisi ' + Math.round(r * 100) + '%';
+    track.setAttribute('aria-valuenow', Math.round(r * 100));
   }
+  // Batang geser: seret pegangan, atau klik batang untuk lompat
+  var drag = null;
+  track.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    var room = Math.max(1, track.clientWidth - thumb.offsetWidth);
+    if (e.target !== thumb) box.scrollLeft = (e.clientX - track.getBoundingClientRect().left - thumb.offsetWidth / 2) / room * maxScroll();
+    drag = { x: e.clientX, left: box.scrollLeft, k: maxScroll() / room };
+    track.setPointerCapture(e.pointerId);
+    thumb.classList.add('is-dragging');
+  });
+  track.addEventListener('pointermove', function (e) { if (drag) box.scrollLeft = drag.left + (e.clientX - drag.x) * drag.k; });
+  ['pointerup', 'pointercancel'].forEach(function (n) { track.addEventListener(n, function () { drag = null; thumb.classList.remove('is-dragging'); }); });
+  track.addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault(); box.scrollLeft += e.key === 'ArrowLeft' ? -140 : 140;
+  });
+  box.addEventListener('scroll', update, { passive: true });
+  addEventListener('resize', update);
+  if (window.ResizeObserver) { var ro = new ResizeObserver(update); [box, table, track].forEach(function (n) { ro.observe(n); }); }
+  update();
   // Tombol: klik = geser halus, tahan = jalan terus sampai dilepas
   var raf = 0, timer = 0;
   function stop() { clearTimeout(timer); cancelAnimationFrame(raf); timer = raf = 0; }
@@ -6368,10 +6419,6 @@ window.addEventListener('message',function(e){if(e.data&&e.data.qaCursor)window.
     }
     startX = null; box.classList.remove('qa-grabbing');
   });
-  slider.addEventListener('input', function () { box.scrollLeft = max() * slider.value / 100; });
-  box.addEventListener('scroll', update);
-  if (window.ResizeObserver) { var ro = new ResizeObserver(update); ro.observe(box); ro.observe(table); }
-  update();
 })();
 </script>
 </body>
