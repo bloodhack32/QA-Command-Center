@@ -974,6 +974,16 @@
 })();
 </script>
 <style>.qa-reset-filter{width:auto!important;height:26px;padding:0 10px!important;border-radius:8px!important;font-size:11px!important;font-weight:600!important;white-space:nowrap}.qa-reset-filter:disabled{opacity:.4;cursor:not-allowed}</style>
+<style>
+  #bugGeneratorCard:has(+ #bugDetailModal:not(.hidden)) { display: none; }
+  #bugDetailModal { scroll-margin-top: calc(var(--header-h, 64px) + 12px); }
+  /* Saat edit: Output Siap Salin diperkecil, form edit diperlebar */
+  @media (min-width: 1024px) {
+    #combinedPanelsGrid:has(> #bugDetailModal:not(.hidden)) > :first-child { grid-column: span 3 / span 3; min-width: 0; }
+    #combinedPanelsGrid > #bugDetailModal:not(.hidden) { grid-column: span 9 / span 9; }
+  }
+  #combinedPanelsGrid:has(> #bugDetailModal:not(.hidden)) #liveOutputPreview { height: 260px; font-size: 11px; }
+</style>
 </head>
   <body class="min-h-screen flex flex-col">
     <!-- Background Pattern & Non-Blocking Cursor Layers -->
@@ -1416,7 +1426,7 @@
 
                 <div>
                   <label for="genFeature" class="block text-xs font-semibold theme-text-main mb-1">Modul / Fitur *</label>
-                  <input id="genFeature" type="text" required placeholder="Contoh: Perhitungan DCC/SO, Login, Picking" class="w-full rounded-xl border theme-input px-3 py-2 text-xs font-medium" />
+                  <textarea id="genFeature" required placeholder="Contoh: Perhitungan DCC/SO, Login, Picking" class="leading-relaxed w-full rounded-xl border theme-input px-3 py-2 text-xs font-medium" rows="2"></textarea>
                 </div>
 
                 <div>
@@ -1432,7 +1442,7 @@
               <!-- Baris 2: Judul / Ringkasan Bug -->
               <div>
                 <label for="genJudul" class="block text-xs font-semibold theme-text-main mb-1">Judul / Ringkasan Bug *</label>
-                <input id="genJudul" type="text" required placeholder="Ringkasan singkat masalah yang terjadi" class="w-full rounded-xl border theme-input px-3 py-2 text-xs font-medium" />
+                <textarea id="genJudul" required placeholder="Ringkasan singkat masalah yang terjadi" class="leading-relaxed w-full rounded-xl border theme-input px-3 py-2 text-xs font-medium" rows="2"></textarea>
               </div>
 
               <!-- Baris 3: Precondition & Data Test + Steps to Reproduce -->
@@ -1618,6 +1628,198 @@
               </div>
             </form>
           </div>
+
+          <!-- Form Edit Bug (tampil di halaman, menggantikan form input saat edit) -->
+          <div id="bugDetailModal" class="hidden lg:col-span-7 min-w-0">
+      <div class="theme-surface rounded-2xl border shadow-xl w-full overflow-hidden">
+        <div class="px-5 py-4 border-b theme-subtle flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <span id="modalBugIdBadge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold theme-accent-bg">BUG-001</span>
+            <h3 class="text-sm font-bold theme-text-main">Edit Laporan Bug</h3>
+          </div>
+          <button type="button" id="btnCloseDetailModal" class="p-1.5 rounded-lg theme-text-muted hover:opacity-80 cursor-pointer" aria-label="Tutup Edit">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <form id="editBugForm" class="p-5 space-y-4 text-xs">
+          <input type="hidden" id="editOriginalId" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label for="editTanggal" class="block font-semibold theme-text-main mb-1">Date Report</label>
+              <input id="editTanggal" type="date" class="w-full rounded-xl border theme-input px-3 py-2 font-medium" />
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1 gap-1">
+                <label id="editPlatformDropdownLabel" class="font-semibold theme-text-main">Platform</label>
+              </div>
+              <!-- Dropdown Multi-Select Platform (Edit Bug) -->
+              <div id="editPlatformDropdownWrapper" class="relative">
+                <button
+                  type="button"
+                  id="btnToggleEditPlatformDropdown"
+                  aria-haspopup="listbox"
+                  aria-expanded="false"
+                  aria-labelledby="editPlatformDropdownLabel btnEditPlatformDropdownText"
+                  class="w-full rounded-xl border theme-input px-3 py-2 text-xs font-medium flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
+                  <span id="btnEditPlatformDropdownText" class="truncate theme-text-muted">Pilih Platform...</span>
+                  <svg class="w-4 h-4 shrink-0 theme-text-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+                <div
+                  id="editPlatformDropdownPanel"
+                  role="listbox"
+                  aria-multiselectable="true"
+                  class="hidden absolute left-0 right-0 mt-1 rounded-lg border theme-surface shadow-xl p-1 z-40 max-h-36 overflow-y-auto custom-scrollbar space-y-0.5 text-[11px]"
+                ></div>
+              </div>
+              <select
+                id="editPlatformSelect"
+                multiple
+                aria-hidden="true"
+                tabindex="-1"
+                class="sr-only"
+              >
+                <option value="WMS - Tenant">WMS - Tenant</option>
+                <option value="WMS - Admincp">WMS - Admincp</option>
+                <option value="WMS - Apk">WMS - Apk</option>
+                <option value="TMS - Web">TMS - Web</option>
+                <option value="TMS - Apk">TMS - Apk</option>
+                <option value="Dilema - Web">Dilema - Web</option>
+                <option value="Dilema - Apk">Dilema - Apk</option>
+                <option value="CMS">CMS</option>
+                <option value="TMS - Mobile">TMS - Mobile</option>
+                <option value="API / Backend">API / Backend</option>
+              </select>
+              <div id="editPlatformTags" class="flex flex-wrap gap-1.5 mt-2 min-h-[24px] items-center"></div>
+            </div>
+            <div>
+              <label for="editModul" class="block font-semibold theme-text-main mb-1">Modul / Fitur</label>
+              <textarea id="editModul" class="leading-relaxed w-full rounded-xl border theme-input px-3 py-2 font-medium" rows="2"></textarea>
+            </div>
+            <div>
+              <label for="editEnv" class="block font-semibold theme-text-main mb-1">Environment</label>
+              <select id="editEnv" class="w-full rounded-xl border theme-input px-3 py-2 font-medium cursor-pointer">
+                <option value="Production">Production</option>
+                <option value="Staging">Staging</option>
+                <option value="Prod Sharing">Prod Sharing</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label for="editJudul" class="block font-semibold theme-text-main mb-1">Judul / Ringkasan Bug *</label>
+            <textarea id="editJudul" required class="leading-relaxed w-full rounded-xl border theme-input px-3 py-2 font-medium" rows="2"></textarea>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="editPrecondition" class="block font-semibold theme-text-main mb-1">Precondition &amp; Data Test</label>
+              <textarea id="editPrecondition" rows="3" class="w-full rounded-xl border theme-input px-3 py-2 leading-relaxed"></textarea>
+            </div>
+            <div>
+              <label for="editSteps" class="block font-semibold theme-text-main mb-1">Steps to Reproduce</label>
+              <textarea id="editSteps" rows="3" class="w-full rounded-xl border theme-input px-3 py-2 leading-relaxed"></textarea>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="editExpected" class="block font-semibold theme-text-main mb-1">Expected Result</label>
+              <textarea id="editExpected" rows="2" class="w-full rounded-xl border theme-input px-3 py-2 leading-relaxed"></textarea>
+            </div>
+            <div>
+              <label for="editActual" class="block font-semibold theme-text-main mb-1">Actual Result</label>
+              <textarea id="editActual" rows="2" class="w-full rounded-xl border theme-input px-3 py-2 leading-relaxed"></textarea>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div>
+              <label for="editSeverity" class="block font-semibold theme-text-main mb-1">Severity</label>
+              <select id="editSeverity" class="w-full rounded-xl border theme-input px-3 py-2 font-medium cursor-pointer">
+                <option value="Critical / Blocker">Critical / Blocker</option>
+                <option value="Major">Major</option>
+                <option value="Minor">Minor</option>
+                <option value="Trivial">Trivial</option>
+              </select>
+            </div>
+            <div>
+              <label for="editPriority" class="block font-semibold theme-text-main mb-1">Priority</label>
+              <select id="editPriority" class="w-full rounded-xl border theme-input px-3 py-2 font-medium cursor-pointer">
+                <option value="Urgent">Urgent</option>
+                <option value="High">High</option>
+                <option value="Medium">Medium</option>
+                <option value="Low">Low</option>
+              </select>
+            </div>
+            <div>
+              <label for="editStatus" class="block font-semibold theme-text-main mb-1">Status Bug</label>
+              <select id="editStatus" class="w-full rounded-xl border theme-input px-3 py-2 font-medium cursor-pointer">
+                <option value="Open">Open</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Ready to Test / Fixed">Ready to Test / Fixed</option>
+                <option value="Retest">Retest</option>
+                <option value="Closed">Closed</option>
+                <option value="Rejected / Won't Fix">Rejected / Won't Fix</option>
+              </select>
+            </div>
+            <div>
+              <label for="editDateClosed" class="block font-semibold theme-text-main mb-1">Date Closed</label>
+              <input id="editDateClosed" type="date" class="w-full rounded-xl border theme-input px-3 py-2 font-medium" />
+            </div>
+            <div>
+              <label for="editDurasi" class="block font-semibold theme-text-main mb-1">Durasi (Hari)</label>
+              <input id="editDurasi" type="text" class="w-full rounded-xl border theme-input px-3 py-2 font-medium" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="editPicDevSelect" class="font-semibold theme-text-main">PIC Dev</label>
+                <button type="button" id="btnClearEditPicDev" class="text-[11px] theme-text-muted hover:underline cursor-pointer">Hapus semua</button>
+              </div>
+              <select id="editPicDevSelect" class="w-full rounded-xl border theme-input px-3 py-2 font-medium cursor-pointer">
+                <option value="">+ Tambah PIC Dev...</option>
+                <option value="Om zul">Om zul</option>
+                <option value="Mas eric">Mas eric</option>
+                <option value="Livia">Livia</option>
+                <option value="Panggih">Panggih</option>
+                <option value="Mba poppy">Mba poppy</option>
+                <option value="Wafiq">Wafiq</option>
+                <option value="Mas prama">Mas prama</option>
+                <option value="Laju">Laju</option>
+                <option value="Ardi">Ardi</option>
+                <option value="Om bonie">Om bonie</option>
+                <option value="Ilham">Ilham</option>
+              </select>
+              <div id="editPicDevTags" class="flex flex-wrap gap-1.5 mt-2 min-h-[24px] items-center"></div>
+            </div>
+
+            <div>
+              <label for="editEvidence" class="block font-semibold theme-text-main mb-1">Evidence &amp; Ganti File</label>
+              <input id="editEvidence" type="text" class="w-full rounded-xl border theme-input px-3 py-2 font-medium mb-2" />
+              <input id="editEvidenceFile" type="file" accept="image/*,.log,.txt,.json" class="block w-full text-xs theme-text-muted file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:theme-accent-soft cursor-pointer" />
+            </div>
+          </div>
+
+          <div class="pt-3 border-t theme-border flex flex-wrap items-center justify-end gap-2">
+            <button type="button" id="btnCancelEdit" class="px-4 py-2 rounded-xl font-semibold theme-text-muted border theme-border hover:opacity-80 cursor-pointer">
+              Batal
+            </button>
+            <button type="submit" class="px-5 py-2 rounded-xl font-semibold theme-accent-bg cursor-pointer">
+              Simpan Perubahan
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
         </div>
       </section>
 
@@ -2245,196 +2447,7 @@
     </div>
 
     <!-- Edit Bug Modal (17 Kolom Persis) -->
-    <div id="bugDetailModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div class="theme-surface rounded-2xl border shadow-xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden">
-        <div class="px-5 py-4 border-b theme-subtle flex items-center justify-between gap-3">
-          <div class="flex items-center gap-2">
-            <span id="modalBugIdBadge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold theme-accent-bg">BUG-001</span>
-            <h3 class="text-sm font-bold theme-text-main">Edit Laporan Bug</h3>
-          </div>
-          <button type="button" id="btnCloseDetailModal" class="p-1.5 rounded-lg theme-text-muted hover:opacity-80 cursor-pointer" aria-label="Tutup Edit">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <form id="editBugForm" class="p-5 overflow-y-auto custom-scrollbar space-y-4 text-xs">
-          <input type="hidden" id="editOriginalId" />
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div>
-              <label for="editTanggal" class="block font-semibold theme-text-main mb-1">Date Report</label>
-              <input id="editTanggal" type="date" class="w-full rounded-xl border theme-input px-3 py-2 font-medium" />
-            </div>
-            <div>
-              <div class="flex items-center justify-between mb-1 gap-1">
-                <label id="editPlatformDropdownLabel" class="font-semibold theme-text-main">Platform</label>
-              </div>
-              <!-- Dropdown Multi-Select Platform (Edit Bug) -->
-              <div id="editPlatformDropdownWrapper" class="relative">
-                <button
-                  type="button"
-                  id="btnToggleEditPlatformDropdown"
-                  aria-haspopup="listbox"
-                  aria-expanded="false"
-                  aria-labelledby="editPlatformDropdownLabel btnEditPlatformDropdownText"
-                  class="w-full rounded-xl border theme-input px-3 py-2 text-xs font-medium flex items-center justify-between gap-2 text-left cursor-pointer"
-                >
-                  <span id="btnEditPlatformDropdownText" class="truncate theme-text-muted">Pilih Platform...</span>
-                  <svg class="w-4 h-4 shrink-0 theme-text-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-                <div
-                  id="editPlatformDropdownPanel"
-                  role="listbox"
-                  aria-multiselectable="true"
-                  class="hidden absolute left-0 right-0 mt-1 rounded-lg border theme-surface shadow-xl p-1 z-40 max-h-36 overflow-y-auto custom-scrollbar space-y-0.5 text-[11px]"
-                ></div>
-              </div>
-              <select
-                id="editPlatformSelect"
-                multiple
-                aria-hidden="true"
-                tabindex="-1"
-                class="sr-only"
-              >
-                <option value="WMS - Tenant">WMS - Tenant</option>
-                <option value="WMS - Admincp">WMS - Admincp</option>
-                <option value="WMS - Apk">WMS - Apk</option>
-                <option value="TMS - Web">TMS - Web</option>
-                <option value="TMS - Apk">TMS - Apk</option>
-                <option value="Dilema - Web">Dilema - Web</option>
-                <option value="Dilema - Apk">Dilema - Apk</option>
-                <option value="CMS">CMS</option>
-                <option value="TMS - Mobile">TMS - Mobile</option>
-                <option value="API / Backend">API / Backend</option>
-              </select>
-              <div id="editPlatformTags" class="flex flex-wrap gap-1.5 mt-2 min-h-[24px] items-center"></div>
-            </div>
-            <div>
-              <label for="editModul" class="block font-semibold theme-text-main mb-1">Modul / Fitur</label>
-              <input id="editModul" type="text" class="w-full rounded-xl border theme-input px-3 py-2 font-medium" />
-            </div>
-            <div>
-              <label for="editEnv" class="block font-semibold theme-text-main mb-1">Environment</label>
-              <select id="editEnv" class="w-full rounded-xl border theme-input px-3 py-2 font-medium cursor-pointer">
-                <option value="Production">Production</option>
-                <option value="Staging">Staging</option>
-                <option value="Prod Sharing">Prod Sharing</option>
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label for="editJudul" class="block font-semibold theme-text-main mb-1">Judul / Ringkasan Bug *</label>
-            <input id="editJudul" type="text" required class="w-full rounded-xl border theme-input px-3 py-2 font-medium" />
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label for="editPrecondition" class="block font-semibold theme-text-main mb-1">Precondition &amp; Data Test</label>
-              <textarea id="editPrecondition" rows="3" class="w-full rounded-xl border theme-input px-3 py-2 leading-relaxed"></textarea>
-            </div>
-            <div>
-              <label for="editSteps" class="block font-semibold theme-text-main mb-1">Steps to Reproduce</label>
-              <textarea id="editSteps" rows="3" class="w-full rounded-xl border theme-input px-3 py-2 leading-relaxed"></textarea>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label for="editExpected" class="block font-semibold theme-text-main mb-1">Expected Result</label>
-              <textarea id="editExpected" rows="2" class="w-full rounded-xl border theme-input px-3 py-2 leading-relaxed"></textarea>
-            </div>
-            <div>
-              <label for="editActual" class="block font-semibold theme-text-main mb-1">Actual Result</label>
-              <textarea id="editActual" rows="2" class="w-full rounded-xl border theme-input px-3 py-2 leading-relaxed"></textarea>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            <div>
-              <label for="editSeverity" class="block font-semibold theme-text-main mb-1">Severity</label>
-              <select id="editSeverity" class="w-full rounded-xl border theme-input px-3 py-2 font-medium cursor-pointer">
-                <option value="Critical / Blocker">Critical / Blocker</option>
-                <option value="Major">Major</option>
-                <option value="Minor">Minor</option>
-                <option value="Trivial">Trivial</option>
-              </select>
-            </div>
-            <div>
-              <label for="editPriority" class="block font-semibold theme-text-main mb-1">Priority</label>
-              <select id="editPriority" class="w-full rounded-xl border theme-input px-3 py-2 font-medium cursor-pointer">
-                <option value="Urgent">Urgent</option>
-                <option value="High">High</option>
-                <option value="Medium">Medium</option>
-                <option value="Low">Low</option>
-              </select>
-            </div>
-            <div>
-              <label for="editStatus" class="block font-semibold theme-text-main mb-1">Status Bug</label>
-              <select id="editStatus" class="w-full rounded-xl border theme-input px-3 py-2 font-medium cursor-pointer">
-                <option value="Open">Open</option>
-                <option value="In Progress">In Progress</option>
-                <option value="Ready to Test / Fixed">Ready to Test / Fixed</option>
-                <option value="Retest">Retest</option>
-                <option value="Closed">Closed</option>
-                <option value="Rejected / Won't Fix">Rejected / Won't Fix</option>
-              </select>
-            </div>
-            <div>
-              <label for="editDateClosed" class="block font-semibold theme-text-main mb-1">Date Closed</label>
-              <input id="editDateClosed" type="date" class="w-full rounded-xl border theme-input px-3 py-2 font-medium" />
-            </div>
-            <div>
-              <label for="editDurasi" class="block font-semibold theme-text-main mb-1">Durasi (Hari)</label>
-              <input id="editDurasi" type="text" class="w-full rounded-xl border theme-input px-3 py-2 font-medium" />
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <div class="flex items-center justify-between mb-1">
-                <label for="editPicDevSelect" class="font-semibold theme-text-main">PIC Dev</label>
-                <button type="button" id="btnClearEditPicDev" class="text-[11px] theme-text-muted hover:underline cursor-pointer">Hapus semua</button>
-              </div>
-              <select id="editPicDevSelect" class="w-full rounded-xl border theme-input px-3 py-2 font-medium cursor-pointer">
-                <option value="">+ Tambah PIC Dev...</option>
-                <option value="Om zul">Om zul</option>
-                <option value="Mas eric">Mas eric</option>
-                <option value="Livia">Livia</option>
-                <option value="Panggih">Panggih</option>
-                <option value="Mba poppy">Mba poppy</option>
-                <option value="Wafiq">Wafiq</option>
-                <option value="Mas prama">Mas prama</option>
-                <option value="Laju">Laju</option>
-                <option value="Ardi">Ardi</option>
-                <option value="Om bonie">Om bonie</option>
-                <option value="Ilham">Ilham</option>
-              </select>
-              <div id="editPicDevTags" class="flex flex-wrap gap-1.5 mt-2 min-h-[24px] items-center"></div>
-            </div>
-
-            <div>
-              <label for="editEvidence" class="block font-semibold theme-text-main mb-1">Evidence &amp; Ganti File</label>
-              <input id="editEvidence" type="text" class="w-full rounded-xl border theme-input px-3 py-2 font-medium mb-2" />
-              <input id="editEvidenceFile" type="file" accept="image/*,.log,.txt,.json" class="block w-full text-xs theme-text-muted file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:theme-accent-soft cursor-pointer" />
-            </div>
-          </div>
-
-          <div class="pt-3 border-t theme-border flex flex-wrap items-center justify-end gap-2">
-            <button type="button" id="btnCancelEdit" class="px-4 py-2 rounded-xl font-semibold theme-text-muted border theme-border hover:opacity-80 cursor-pointer">
-              Batal
-            </button>
-            <button type="submit" class="px-5 py-2 rounded-xl font-semibold theme-accent-bg cursor-pointer">
-              Simpan Perubahan
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+    
 
     <!-- Delete Single Bug Confirmation Modal -->
     <div id="deleteConfirmModal" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
@@ -6198,7 +6211,9 @@
           if (byId('editEvidence')) byId('editEvidence').value = bug.evidence || '';
           state.editAttachment = bug.attachment ? { ...bug.attachment } : null;
 
+          if (state.combinedPanelsHidden) byId('btnToggleCombinedPanels')?.click();
           byId('bugDetailModal')?.classList.remove('hidden');
+          byId('bugDetailModal')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
 
         // Membuka modal konfirmasi hapus bug dengan detail ringkas & manajemen fokus
