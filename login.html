@@ -17,7 +17,7 @@ a{cursor:pointer;color:#3b82f6}
 <h2 id="title">Masuk</h2>
 <input id="email" type="email" placeholder="Gmail" autocomplete="username">
 <div id="regBox" hidden><button id="btnOtp">Kirim OTP ke Gmail</button><input id="otp" inputmode="numeric" maxlength="6" placeholder="Kode OTP"></div>
-<input id="pass" type="password" placeholder="Password (min. 8 karakter)">
+<div style="position:relative"><input style="padding-right:110px" id="pass" type="password" placeholder="Password (min. 8 karakter)"><button type="button" id="eye" aria-pressed="false" style="position:absolute;right:4px;top:50%;transform:translateY(-50%);width:auto;margin:0;padding:6px 8px;font-size:13px;background:none;color:#3b82f6">Tampilkan</button></div>
 <button id="btnGo">Masuk</button>
 <p id="msg" role="status"></p>
 <a id="swap">Daftar / lupa password</a>
@@ -45,6 +45,12 @@ $('btnGo').onclick = function () {
   api('login', [$('email').value, $('pass').value], function (s) {
     localStorage.setItem('qa_session', JSON.stringify(s)); location.replace('index.html');
   });
+};
+$('eye').onclick = function () {
+  var show = $('pass').type === 'password';
+  $('pass').type = show ? 'text' : 'password';
+  this.textContent = show ? 'Sembunyikan' : 'Tampilkan';
+  this.setAttribute('aria-pressed', show);
 };
 $('pass').onkeydown = function (e) { if (e.key === 'Enter') $('btnGo').click(); };
 </script>
