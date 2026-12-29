@@ -474,6 +474,8 @@
         user-select: none;
       }
 
+      .qa-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }
+
       .bug-table {
         table-layout: fixed;
         width: 1580px;
@@ -5906,23 +5908,15 @@
                     <td class="py-3 px-3 font-mono text-[11px] theme-text-muted truncate" title="${escapeHtml(b.tanggal || '-')}">
                       ${escapeHtml(b.tanggal || '-')}
                     </td>
-                    <td class="py-3 px-3 font-medium theme-text-main truncate" title="${escapeHtml(platformsStr)}">
-                      ${escapeHtml(platformsStr)}
-                    </td>
-                    <td class="py-3 px-3 theme-text-main truncate" title="${escapeHtml(b.modul || '-')}">
-                      ${escapeHtml(b.modul || '-')}
-                    </td>
-                    <td class="py-3 px-3 font-semibold theme-text-main truncate" title="${escapeHtml(b.judul || '-')}">
-                      ${escapeHtml(b.judul || '-')}
-                    </td>
+                    <td class="py-3 px-3 font-medium theme-text-main" title="${escapeHtml(platformsStr)}"><div class="qa-clamp-2">${escapeHtml(platformsStr)}</div></td>
+                    <td class="py-3 px-3 theme-text-main" title="${escapeHtml(b.modul || '-')}"><div class="qa-clamp-2">${escapeHtml(b.modul || '-')}</div></td>
+                    <td class="py-3 px-3 font-semibold theme-text-main" title="${escapeHtml(b.judul || '-')}"><div class="qa-clamp-2">${escapeHtml(b.judul || '-')}</div></td>
                     <td class="py-3 px-3 truncate">
                       <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${getSeverityBadge(b.severity)}">${escapeHtml(b.severity || '-')}</span>
                     </td>
                     <td class="py-3 px-3 truncate">${envSelect}</td>
                     <td class="py-3 px-3 truncate">${statusSelect}</td>
-                    <td class="py-3 px-3 theme-text-main truncate" title="${escapeHtml(picStr)}">
-                      ${escapeHtml(picStr)}
-                    </td>
+                    <td class="py-3 px-3 theme-text-main" title="${escapeHtml(picStr)}"><div class="qa-clamp-2">${escapeHtml(picStr)}</div></td>
                     <td class="py-3 px-3 font-mono text-[11px] theme-text-muted truncate">
                       ${escapeHtml(b.dateClosed || '-')}
                     </td>
