@@ -3674,19 +3674,19 @@ function json_(obj) {
               <td class="py-2.5 px-3.5 max-w-[170px]">
                 <div class="truncate font-medium" title="${escapeHtml(platformText)}">${escapeHtml(platformText)}</div>
               </td>
-              <td class="py-2.5 px-3.5 min-w-[140px]"><div class="line-clamp-2 whitespace-pre-line">${escapeHtml(rec.module || '-')}</div></td>
+              <td class="py-2.5 px-3.5 min-w-[140px]"><div class="line-clamp-2">${escapeHtml(rec.module || '-')}</div></td>
               <td class="py-2.5 px-3.5 max-w-[180px]">
-                <div class="line-clamp-2 whitespace-pre-line" title="${escapeHtml(rec.scenario || '')}">${escapeHtml(rec.scenario || '-')}</div>
+                <div class="line-clamp-2" title="${escapeHtml(rec.scenario || '')}">${escapeHtml(rec.scenario || '-')}</div>
               </td>
               <td class="py-2.5 px-3.5 whitespace-nowrap">${getPriorityBadgeHtml(rec.priority)}</td>
               <td class="py-2.5 px-3.5 min-w-[220px]">
-                <div class="font-semibold line-clamp-2 whitespace-pre-line" style="color: var(--text-primary);">${escapeHtml(rec.title || '-')}</div>
+                <div class="font-semibold line-clamp-2" style="color: var(--text-primary);">${escapeHtml(rec.title || '-')}</div>
               </td>
               <td class="py-2.5 px-3.5 min-w-[180px]">
-                <div class="line-clamp-2 whitespace-pre-line" style="color: var(--text-secondary);">${escapeHtml(rec.preconditions || '-')}</div>
+                <div class="line-clamp-2" style="color: var(--text-secondary);">${escapeHtml(rec.preconditions || '-')}</div>
               </td>
               <td class="py-2.5 px-3.5 min-w-[200px]">
-                <div class="line-clamp-2 whitespace-pre-line" style="color: var(--text-secondary);">${escapeHtml(rec.testSteps || '-')}</div>
+                <div class="line-clamp-2" style="color: var(--text-secondary);">${escapeHtml(rec.testSteps || '-')}</div>
               </td>
               <td class="py-2.5 px-3.5 min-w-[160px]">
                 <div class="line-clamp-2 font-mono text-[11px]" style="color: var(--text-secondary);">${escapeHtml(rec.testData || '-')}</div>
