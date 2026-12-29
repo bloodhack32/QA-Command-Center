@@ -6307,5 +6307,72 @@ window.addEventListener('message',function(e){if(e.data&&e.data.qaCursor)window.
   else window.addEventListener('load', init);
 })();
 </script>
+<style>
+#qaScrollBar{position:sticky;bottom:0;z-index:25;display:flex;align-items:center;gap:10px;padding:10px 18px;font-size:13px;background:var(--bg-surface);border-top:1px solid var(--border-subtle);color:var(--text-secondary)}
+#qaScrollBar button{padding:7px 14px;border-radius:12px;border:1px solid var(--border-subtle);background:var(--bg-surface-muted);color:var(--text-primary);font-weight:700;cursor:pointer;white-space:nowrap}
+#qaScrollBar input{flex:1;min-width:60px;cursor:pointer;accent-color:#a8833f}
+#qaScrollBar button{border-radius:999px;transition:transform .15s,filter .15s,box-shadow .15s;user-select:none;touch-action:none}
+#qaScrollBar button:hover{filter:brightness(1.04);box-shadow:0 2px 8px #0002}
+#qaScrollBar button:active{transform:scale(.95)}
+.qa-grab{cursor:grab}.qa-grabbing{cursor:grabbing;user-select:none}
+#qaScrollPos{white-space:nowrap;min-width:90px}
+</style>
+<script>
+(function () {
+  var table = document.getElementById('tcMainTable');
+  if (!table) return;
+  var box = table.parentElement;
+  var bar = document.createElement('div');
+  bar.id = 'qaScrollBar';
+  bar.innerHTML = '<button type="button" data-dir="-1">◀ Kiri</button><button type="button" data-dir="1">Kanan ▶</button><span id="qaScrollPos"></span><input type="range" min="0" max="100" step="0.1" value="0" aria-label="Geser tabel ke kiri atau kanan">';
+  box.parentNode.insertBefore(bar, box.nextSibling);
+  var slider = bar.querySelector('input'), pos = bar.querySelector('#qaScrollPos');
+  function max() { return box.scrollWidth - box.clientWidth; }
+  function update() {
+    var p = max() > 0 ? Math.round(box.scrollLeft / max() * 100) : 0;
+    slider.value = p;
+    pos.textContent = 'Posisi ' + p + '%';
+  }
+  // Tombol: klik = geser halus, tahan = jalan terus sampai dilepas
+  var raf = 0, timer = 0;
+  function stop() { clearTimeout(timer); cancelAnimationFrame(raf); timer = raf = 0; }
+  bar.querySelectorAll('button').forEach(function (btn) {
+    var d = Number(btn.getAttribute('data-dir'));
+    btn.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      stop();
+      box.scrollBy({ left: d * 240, behavior: 'smooth' });
+      timer = setTimeout(function step() { box.scrollLeft += d * 14; raf = requestAnimationFrame(step); }, 350);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (n) { btn.addEventListener(n, stop); });
+    btn.addEventListener('click', function (e) { if (e.detail === 0) box.scrollBy({ left: d * 240, behavior: 'smooth' }); });
+  });
+  // Seret tabel dengan mouse (tombol, dropdown, dan input tetap bisa diklik)
+  var startX = null, startLeft = 0;
+  box.classList.add('qa-grab');
+  box.addEventListener('mousedown', function (e) {
+    if (e.button !== 0 || e.target.closest('button,select,input,textarea,a,label')) return;
+    startX = e.clientX; startLeft = box.scrollLeft;
+  });
+  window.addEventListener('mousemove', function (e) {
+    if (startX === null || Math.abs(e.clientX - startX) < 5) return;
+    box.classList.add('qa-grabbing');
+    box.scrollLeft = startLeft - (e.clientX - startX);
+  });
+  window.addEventListener('mouseup', function () {
+    // Setelah menyeret, jangan anggap sebagai klik pada baris
+    if (box.classList.contains('qa-grabbing')) {
+      var block = function (e) { e.stopPropagation(); e.preventDefault(); };
+      box.addEventListener('click', block, true);
+      setTimeout(function () { box.removeEventListener('click', block, true); }, 0);
+    }
+    startX = null; box.classList.remove('qa-grabbing');
+  });
+  slider.addEventListener('input', function () { box.scrollLeft = max() * slider.value / 100; });
+  box.addEventListener('scroll', update);
+  if (window.ResizeObserver) { var ro = new ResizeObserver(update); ro.observe(box); ro.observe(table); }
+  update();
+})();
+</script>
 </body>
 </html>
