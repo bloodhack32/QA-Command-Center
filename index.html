@@ -1,0 +1,1928 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+<script src="config.js"></script>
+<script>
+(function () {
+  window.__QA_GITHUB__ = true;
+  var s = JSON.parse(localStorage.getItem('qa_session') || 'null');
+  if (!s) { location.replace('login.html'); return; }
+  var READ = ['getSummarySheetData','getBugReportSheetData','getTestCaseSheetData','getAppMeta','getModuleHtml'];
+  function keluar() {
+    // Akun review: bersihkan data lokal supaya tidak ikut terkirim saat admin login di browser yang sama
+    if (s.role !== 'admin') Object.keys(localStorage).forEach(function (k) { if (/^qa_/.test(k)) localStorage.removeItem(k); });
+    localStorage.removeItem('qa_session');
+    location.replace('login.html');
+  }
+  function call(fn, args) {
+    if (s.role !== 'admin' && READ.indexOf(fn) === -1) return Promise.reject(new Error('Akun Review hanya bisa melihat.'));
+    return fetch(APPS_SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ rpc: fn, args: args, token: s.token })
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.ok) { if (j.code === 'SESSION') keluar(); throw new Error(j.error); }
+      return j.data;
+    });
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    var bar = document.createElement('button');
+    bar.textContent = (s.role === 'admin' ? 'Admin' : 'Review (hanya lihat)') + ' · Keluar';
+    bar.title = s.email;
+    bar.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:99999;padding:8px 12px;border-radius:20px;border:0;background:#334155;color:#fff;font-size:12px;cursor:pointer';
+    bar.onclick = function () { call('logout', []).catch(function () {}).then(keluar); };
+    READ.push('logout');
+    document.body.appendChild(bar);
+  });
+  function runner(ok, fail) {
+    return new Proxy({}, { get: function (_, p) {
+      if (typeof p !== 'string' || p === 'then') return undefined;
+      if (p === 'withSuccessHandler') return function (f) { return runner(f, fail); };
+      if (p === 'withFailureHandler') return function (f) { return runner(ok, f); };
+      return function () {
+        call(p, Array.prototype.slice.call(arguments)).then(ok || function () {}, fail || console.error);
+      };
+    } });
+  }
+  window.google = { script: {} };
+  Object.defineProperty(window.google.script, 'run', { get: function () { return runner(); } });
+
+  // Simpan ID spreadsheet dari server supaya tombol "buka sheet" tetap benar
+  call('getAppMeta', []).then(function (m) {
+    localStorage.setItem('qa_sheet_id', m.spreadsheetId);
+  }).catch(function (e) { console.warn('Koneksi gagal:', e.message); });
+})();
+</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QA Command Center</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='10' fill='%230B1020'/%3E%3Ccircle cx='18' cy='18' r='10' fill='none' stroke='%23DEC08A' stroke-width='1.8' stroke-opacity='0.85'/%3E%3Ccircle cx='18' cy='18' r='3.2' fill='%23DEC08A'/%3E%3Ccircle cx='25' cy='11' r='2.2' fill='%232DD4BF'/%3E%3Ccircle cx='11.5' cy='25' r='2' fill='%23F2746B'/%3E%3C/svg%3E"
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Fira+Code:wght@400;500;600;700&family=Orbitron:wght@400;500;600;700;800&family=Exo+2:wght@400;500;600;700;800&family=Share+Tech+Mono&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* =====================================================================
+       QA COMMAND CENTER — "MIDNIGHT OBSERVATORY" & "IVORY" DESIGN SYSTEM
+       ===================================================================== */
+    :root,
+    html[data-theme="dark"] {
+      --obs-bg: #070b16;
+      --obs-rail: #0b1122;
+      --obs-topbar: rgba(11, 17, 34, 0.84);
+      --obs-surface: #111a30;
+      --obs-surface-hover: #17233f;
+      --obs-border: rgba(222, 192, 138, 0.16);
+      --obs-border-strong: rgba(222, 192, 138, 0.34);
+
+      --obs-text: #f3efe6;
+      --obs-text-soft: #cfd8e8;
+      --obs-text-muted: #93a4c3;
+
+      --obs-gold: #dec08a;
+      --obs-gold-bright: #efd6a6;
+      --obs-gold-soft: rgba(222, 192, 138, 0.14);
+      --obs-gold-glow: rgba(222, 192, 138, 0.48);
+
+      --obs-teal: #2dd4bf;
+      --obs-teal-soft: rgba(45, 212, 191, 0.14);
+
+      --obs-coral: #f2746b;
+      --obs-coral-soft: rgba(242, 116, 107, 0.14);
+
+      --obs-shadow: 0 22px 50px -18px rgba(0, 0, 0, 0.65);
+      --obs-canvas-radial:
+        radial-gradient(640px 420px at 8% -4%, rgba(222, 192, 138, 0.09), transparent 70%),
+        radial-gradient(560px 420px at 95% 4%, rgba(45, 212, 191, 0.08), transparent 70%),
+        radial-gradient(480px 360px at 82% 96%, rgba(242, 116, 107, 0.06), transparent 70%);
+      --obs-star-dot: rgba(243, 239, 230, 0.09);
+      --obs-stage-bg: #0b1020;
+      color-scheme: dark;
+    }
+
+    html[data-theme="light"] {
+      --obs-bg: #f4f0e6;
+      --obs-rail: #fbf8f1;
+      --obs-topbar: rgba(251, 248, 241, 0.88);
+      --obs-surface: #fffdf8;
+      --obs-surface-hover: #f0eadc;
+      --obs-border: rgba(24, 33, 51, 0.11);
+      --obs-border-strong: rgba(154, 116, 52, 0.34);
+
+      --obs-text: #182133;
+      --obs-text-soft: #313d54;
+      --obs-text-muted: #5f6b80;
+
+      --obs-gold: #9a7434;
+      --obs-gold-bright: #7d5c24;
+      --obs-gold-soft: rgba(154, 116, 52, 0.12);
+      --obs-gold-glow: rgba(154, 116, 52, 0.35);
+
+      --obs-teal: #0f766e;
+      --obs-teal-soft: rgba(15, 118, 110, 0.11);
+
+      --obs-coral: #c84b47;
+      --obs-coral-soft: rgba(200, 75, 71, 0.11);
+
+      --obs-shadow: 0 18px 40px -20px rgba(24, 33, 51, 0.18);
+      --obs-canvas-radial:
+        radial-gradient(640px 420px at 10% -4%, rgba(154, 116, 52, 0.09), transparent 72%),
+        radial-gradient(520px 380px at 94% 8%, rgba(15, 118, 110, 0.07), transparent 72%),
+        radial-gradient(460px 360px at 78% 96%, rgba(200, 75, 71, 0.05), transparent 72%);
+      --obs-star-dot: rgba(24, 33, 51, 0.06);
+      --obs-stage-bg: #f7f4ec;
+      color-scheme: light;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--qa-font, 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+      background-color: var(--obs-bg);
+      color: var(--obs-text);
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.28s ease, color 0.24s ease;
+    }
+
+    /* Ambient celestial layer */
+    .obs-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image:
+        var(--obs-canvas-radial),
+        radial-gradient(var(--obs-star-dot) 1px, transparent 1px);
+      background-size: 100% 100%, 34px 34px;
+    }
+
+    /* Shell layout */
+    .obs-shell {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    /* =====================================================================
+       SIDEBAR (Desktop) — Slim, collapsible, glowing sliding indicator
+       ===================================================================== */
+    .obs-sidebar {
+      --rail-w: 248px;
+      position: relative;
+      width: var(--rail-w);
+      min-width: var(--rail-w);
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--obs-rail);
+      border-right: 1px solid var(--obs-border);
+      transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+                  min-width 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+                  background-color 0.28s ease,
+                  border-color 0.28s ease;
+      z-index: 20;
+      overflow: hidden;
+    }
+
+    .obs-shell.is-collapsed .obs-sidebar {
+      --rail-w: 76px;
+    }
+
+    .obs-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 20px 18px 18px;
+      border-bottom: 1px solid var(--obs-border);
+      min-height: 76px;
+    }
+
+    .obs-emblem {
+      width: 38px;
+      height: 38px;
+      min-width: 38px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(145deg, var(--obs-surface-hover), var(--obs-surface));
+      border: 1px solid var(--obs-border-strong);
+      box-shadow: 0 0 24px -10px var(--obs-gold-glow);
+      position: relative;
+    }
+
+    .obs-brand-copy {
+      min-width: 0;
+      overflow: hidden;
+      transition: opacity 0.2s ease, transform 0.22s ease;
+    }
+
+    .obs-shell.is-collapsed .obs-brand-copy {
+      opacity: 0;
+      transform: translateX(-8px);
+      pointer-events: none;
+    }
+
+    .obs-brand-title {
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 16.5px;
+      line-height: 1.15;
+      letter-spacing: -0.015em;
+      color: var(--obs-text);
+      white-space: nowrap;
+      margin: 0;
+    }
+
+    .obs-brand-sub {
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--obs-gold);
+      margin: 3px 0 0;
+      white-space: nowrap;
+    }
+
+    .obs-nav-section-label {
+      padding: 18px 20px 8px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--obs-text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      transition: opacity 0.18s ease;
+    }
+
+    .obs-shell.is-collapsed .obs-nav-section-label {
+      opacity: 0;
+      height: 16px;
+      padding: 8px 0 0;
+    }
+
+    .obs-nav {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 4px 10px 12px;
+      flex: 1;
+    }
+
+    /* Sliding light bar indicator (desktop vertical) */
+    .obs-glow-rail {
+      position: absolute;
+      left: 10px;
+      top: 0;
+      width: 3px;
+      height: 44px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, transparent 0%, var(--obs-gold-bright) 22%, var(--obs-gold) 78%, transparent 100%);
+      box-shadow: 0 0 14px 1px var(--obs-gold-glow), 0 0 4px var(--obs-gold-bright);
+      transform: translate3d(0, 0, 0);
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+                  height 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                  opacity 0.2s ease;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .obs-nav-btn {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      min-height: 48px;
+      padding: 10px 12px 10px 16px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--obs-text-muted);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .obs-nav-btn:hover {
+      background-color: var(--obs-surface);
+      color: var(--obs-text);
+    }
+
+    .obs-nav-btn:focus-visible {
+      outline: none;
+      border-color: var(--obs-gold);
+      box-shadow: 0 0 0 3px var(--obs-gold-soft);
+    }
+
+    .obs-nav-btn.is-active {
+      background-color: var(--obs-gold-soft);
+      border-color: var(--obs-border);
+      color: var(--obs-text);
+    }
+
+    .obs-nav-icon {
+      width: 22px;
+      height: 22px;
+      min-width: 22px;
+      display: grid;
+      place-items: center;
+      color: inherit;
+      position: relative;
+      transition: transform 0.22s ease, color 0.2s ease;
+    }
+
+    .obs-nav-btn.is-active[data-module="summary"] .obs-nav-icon {
+      color: var(--obs-teal);
+    }
+
+    .obs-nav-btn.is-active[data-module="bug"] .obs-nav-icon {
+      color: var(--obs-coral);
+    }
+
+    .obs-nav-btn.is-active[data-module="testcase"] .obs-nav-icon {
+      color: var(--obs-gold);
+    }
+
+    .obs-nav-btn:hover .obs-nav-icon {
+      transform: scale(1.06);
+    }
+
+    .obs-nav-text {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+      flex: 1;
+      overflow: hidden;
+      transition: opacity 0.18s ease, transform 0.22s ease;
+    }
+
+    .obs-shell.is-collapsed .obs-nav-text,
+    .obs-shell.is-collapsed .obs-nav-count,
+    .obs-shell.is-collapsed .obs-sidebar-meta {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-6px);
+    }
+
+    .obs-nav-label {
+      font-size: 13.5px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: inherit;
+    }
+
+    .obs-nav-hint {
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--obs-text-muted);
+      line-height: 1.2;
+    }
+
+    .obs-nav-count {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background-color: var(--obs-surface);
+      border: 1px solid var(--obs-border);
+      color: var(--obs-text-soft);
+      font-variant-numeric: tabular-nums;
+      transition: opacity 0.18s ease, background-color 0.2s ease;
+    }
+
+    .obs-nav-btn.is-active[data-module="summary"] .obs-nav-count {
+      background-color: var(--obs-teal-soft);
+      border-color: rgba(45, 212, 191, 0.3);
+      color: var(--obs-teal);
+    }
+
+    .obs-nav-btn.is-active[data-module="bug"] .obs-nav-count {
+      background-color: var(--obs-coral-soft);
+      border-color: rgba(242, 116, 107, 0.32);
+      color: var(--obs-coral);
+    }
+
+    .obs-nav-btn.is-active[data-module="testcase"] .obs-nav-count {
+      background-color: var(--obs-gold-soft);
+      border-color: var(--obs-border-strong);
+      color: var(--obs-gold);
+    }
+
+    /* Collapsed tooltip */
+    .obs-shell.is-collapsed .obs-nav-btn::after {
+      content: attr(data-tooltip);
+      position: fixed;
+      left: 86px;
+      padding: 6px 11px;
+      border-radius: 9px;
+      background-color: var(--obs-surface);
+      border: 1px solid var(--obs-border-strong);
+      color: var(--obs-text);
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: var(--obs-shadow);
+      opacity: 0;
+      transform: translateX(-4px);
+      pointer-events: none;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+      z-index: 60;
+    }
+
+    .obs-shell.is-collapsed .obs-nav-btn:hover::after,
+    .obs-shell.is-collapsed .obs-nav-btn:focus-visible::after {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    /* Sidebar footer */
+    .obs-sidebar-foot {
+      padding: 12px;
+      border-top: 1px solid var(--obs-border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .obs-sidebar-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background-color: var(--obs-surface);
+      border: 1px solid var(--obs-border);
+      font-size: 11px;
+      color: var(--obs-text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      transition: opacity 0.18s ease, transform 0.22s ease;
+    }
+
+    .obs-shell.is-collapsed .obs-sidebar-meta {
+      display: none;
+    }
+
+    .obs-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .obs-env-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 11px;
+      color: var(--obs-text-soft);
+    }
+
+    .obs-env-dot::before {
+      content: '';
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background-color: var(--obs-teal);
+      box-shadow: 0 0 8px var(--obs-teal);
+    }
+
+    .obs-env-dot.is-local::before {
+      background-color: var(--obs-gold);
+      box-shadow: 0 0 8px var(--obs-gold);
+    }
+
+    .obs-collapse-btn {
+      width: 100%;
+      height: 38px;
+      border-radius: 11px;
+      border: 1px solid var(--obs-border);
+      background-color: var(--obs-surface);
+      color: var(--obs-text-soft);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .obs-collapse-btn:hover {
+      background-color: var(--obs-surface-hover);
+      border-color: var(--obs-border-strong);
+      color: var(--obs-text);
+    }
+
+    .obs-collapse-icon {
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      flex-shrink: 0;
+    }
+
+    .obs-shell.is-collapsed .obs-collapse-icon {
+      transform: rotate(180deg);
+    }
+
+    .obs-shell.is-collapsed .obs-collapse-label {
+      display: none;
+    }
+
+    /* =====================================================================
+       MAIN COLUMN: TOP BAR + PERSISTENT IFRAME STAGE
+       ===================================================================== */
+    .obs-main {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .obs-topbar {
+      height: 60px;
+      min-height: 60px;
+      padding: 0 18px 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      background-color: var(--obs-topbar);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--obs-border);
+      z-index: 15;
+    }
+
+    .obs-title-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .obs-active-orb {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      flex-shrink: 0;
+      background-color: var(--obs-teal);
+      box-shadow: 0 0 10px var(--obs-teal);
+      transition: background-color 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .obs-active-orb[data-accent="bug"] {
+      background-color: var(--obs-coral);
+      box-shadow: 0 0 10px var(--obs-coral);
+    }
+
+    .obs-active-orb[data-accent="testcase"] {
+      background-color: var(--obs-gold);
+      box-shadow: 0 0 10px var(--obs-gold-glow);
+    }
+
+    .obs-title-stack {
+      min-width: 0;
+    }
+
+    .obs-page-title {
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 20px;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      margin: 0;
+      color: var(--obs-text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .obs-page-caption {
+      font-size: 11px;
+      color: var(--obs-text-muted);
+      margin: 2px 0 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .obs-top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .obs-env-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 999px;
+      background-color: var(--obs-surface);
+      border: 1px solid var(--obs-border);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--obs-text-soft);
+      white-space: nowrap;
+    }
+
+    .obs-env-pill-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background-color: var(--obs-gold);
+    }
+
+    .obs-env-pill[data-env="gas"] .obs-env-pill-dot {
+      background-color: var(--obs-teal);
+    }
+
+    .obs-icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--obs-border);
+      background-color: var(--obs-surface);
+      color: var(--obs-text-soft);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.16s ease;
+    }
+
+    .obs-icon-btn:hover {
+      background-color: var(--obs-surface-hover);
+      border-color: var(--obs-border-strong);
+      color: var(--obs-gold);
+    }
+
+    .obs-icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .obs-theme-toggle {
+      height: 34px;
+      padding: 0 12px 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--obs-border-strong);
+      background-color: var(--obs-surface);
+      color: var(--obs-text);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.16s ease;
+    }
+
+    .obs-theme-toggle:hover {
+      background-color: var(--obs-surface-hover);
+      border-color: var(--obs-gold);
+    }
+
+    .obs-theme-toggle svg {
+      color: var(--obs-gold);
+      flex-shrink: 0;
+    }
+
+    /* Stage holding ALL 3 persistent iframes (never reloaded on switch) */
+    .obs-stage {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      background-color: var(--obs-stage-bg);
+      overflow: hidden;
+    }
+
+    .obs-pane {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translate3d(0, 10px, 0);
+      transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+                  visibility 0s linear 0.28s;
+      z-index: 1;
+      background-color: var(--obs-stage-bg);
+    }
+
+    .obs-pane.is-active {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transform: translate3d(0, 0, 0);
+      transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+                  visibility 0s linear 0s;
+      z-index: 2;
+    }
+
+    .obs-frame {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background-color: var(--obs-stage-bg);
+    }
+
+    .obs-loader {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background-color: var(--obs-stage-bg);
+      color: var(--obs-text-muted);
+      font-size: 12.5px;
+      font-weight: 500;
+      z-index: 5;
+      transition: opacity 0.25s ease;
+    }
+
+    .obs-loader.is-done {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .obs-spinner-ring {
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      border: 2px solid var(--obs-border);
+      border-top-color: var(--obs-gold);
+      animation: obsSpin 0.85s linear infinite;
+    }
+
+    @keyframes obsSpin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Toast feedback inside shell */
+    .obs-toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translate3d(-50%, 14px, 0);
+      padding: 8px 16px;
+      border-radius: 999px;
+      background-color: var(--obs-surface);
+      border: 1px solid var(--obs-border-strong);
+      color: var(--obs-text);
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: var(--obs-shadow);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 90;
+    }
+
+    .obs-toast.is-show {
+      opacity: 1;
+      transform: translate3d(-50%, 0, 0);
+    }
+
+    /* =====================================================================
+       MOBILE BOTTOM NAVIGATION (< 768px)
+       ===================================================================== */
+    .obs-bottom-nav {
+      display: none;
+    }
+
+    @media (max-width: 767px) {
+      .obs-sidebar {
+        display: none;
+      }
+
+      .obs-topbar {
+        height: 54px;
+        min-height: 54px;
+        padding: 0 12px 0 14px;
+      }
+
+      .obs-page-title {
+        font-size: 17px;
+      }
+
+      .obs-page-caption,
+      .obs-env-pill {
+        display: none;
+      }
+
+      .obs-stage {
+        padding-bottom: 66px;
+      }
+
+      .obs-pane {
+        bottom: 66px;
+      }
+
+      .obs-bottom-nav {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 66px;
+        padding: 0 8px env(safe-area-inset-bottom, 0px);
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        align-items: stretch;
+        background-color: var(--obs-topbar);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border-top: 1px solid var(--obs-border);
+        z-index: 40;
+      }
+
+      .obs-bottom-glow {
+        position: absolute;
+        top: 0;
+        left: 0;
+        height: 2.5px;
+        width: 33.3333%;
+        background: linear-gradient(90deg, transparent 8%, var(--obs-gold-bright) 30%, var(--obs-gold) 70%, transparent 92%);
+        box-shadow: 0 0 12px var(--obs-gold-glow);
+        transform: translate3d(0, 0, 0);
+        transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+        pointer-events: none;
+      }
+
+      .obs-bnav-btn {
+        border: 0;
+        background: transparent;
+        color: var(--obs-text-muted);
+        font-family: inherit;
+        font-size: 10.5px;
+        font-weight: 600;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        cursor: pointer;
+        position: relative;
+        transition: color 0.2s ease;
+        padding: 6px 4px;
+      }
+
+      .obs-bnav-btn.is-active {
+        color: var(--obs-text);
+      }
+
+      .obs-bnav-btn.is-active[data-module="summary"] svg {
+        color: var(--obs-teal);
+      }
+
+      .obs-bnav-btn.is-active[data-module="bug"] svg {
+        color: var(--obs-coral);
+      }
+
+      .obs-bnav-btn.is-active[data-module="testcase"] svg {
+        color: var(--obs-gold);
+      }
+
+      .obs-bnav-badge {
+        position: absolute;
+        top: 8px;
+        right: calc(50% - 22px);
+        min-width: 16px;
+        height: 16px;
+        padding: 0 4px;
+        border-radius: 999px;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 9px;
+        font-weight: 700;
+        display: grid;
+        place-items: center;
+        background-color: var(--obs-surface);
+        border: 1px solid var(--obs-border-strong);
+        color: var(--obs-text-soft);
+      }
+
+      .obs-toast {
+        bottom: 80px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  
+    /* Sidebar diperkecil */
+    .obs-sidebar { --rail-w: 188px; }
+    .obs-shell.is-collapsed .obs-sidebar { --rail-w: 60px; }
+    .obs-brand { gap: 9px; padding: 12px 10px 12px 12px; min-height: 60px; }
+    .obs-emblem { width: 30px; height: 30px; min-width: 30px; }
+    .obs-brand-title { font-size: 14px; }
+    .obs-brand-sub { font-size: 9px; }
+    .obs-nav-btn { gap: 9px; min-height: 40px; padding: 6px 8px 6px 12px; }
+    .obs-nav-label { font-size: 12px; }
+    .obs-nav-hint { font-size: 9px; }
+    .obs-sidebar-foot { padding: 8px; }
+    .obs-sidebar-meta { padding: 7px 9px; font-size: 10px; }
+  
+    /* Tombol tema dipindah ke sidebar */
+    .obs-sidebar-foot .obs-theme-toggle { width: 100%; justify-content: flex-start; gap: 9px; min-height: 36px; padding: 0 12px; }
+    .obs-shell.is-collapsed .obs-sidebar-foot .obs-theme-toggle { justify-content: center; padding: 0; }
+    .obs-shell.is-collapsed .obs-sidebar-foot #themeToggleLabel { display: none; }
+  </style>
+</head>
+<body>
+  <div class="obs-backdrop" aria-hidden="true"></div>
+
+  <div id="obsShell" class="obs-shell">
+    <!-- DESKTOP SIDEBAR -->
+    <aside class="obs-sidebar" aria-label="Navigasi Utama QA Command Center">
+      <div class="obs-brand">
+        <div class="obs-emblem" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="8.2" stroke="var(--obs-gold)" stroke-width="1.4" stroke-dasharray="2.4 2.4" />
+            <circle cx="12" cy="12" r="3" fill="var(--obs-gold)" />
+            <circle cx="18.2" cy="6.4" r="2" fill="var(--obs-teal)" />
+            <circle cx="6.2" cy="17.8" r="1.8" fill="var(--obs-coral)" />
+          </svg>
+        </div>
+        <div class="obs-brand-copy">
+          <p class="obs-brand-title">QA</p>
+          <p class="obs-brand-sub">Command Center</p>
+        </div>
+      </div>
+
+      <div class="obs-nav-section-label">Workspace</div>
+
+      <nav id="desktopNav" class="obs-nav" role="tablist" aria-label="Menu Modul QA">
+        <div id="navGlowIndicator" class="obs-glow-rail" aria-hidden="true"></div>
+
+        <button
+          type="button"
+          class="obs-nav-btn is-active"
+          role="tab"
+          aria-selected="true"
+          data-module="summary"
+          data-tooltip="1. QA Summary (Alt+1)"
+        >
+          <span class="obs-nav-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="3.5" width="16" height="17" rx="3" />
+              <path d="M8.5 16v-3.5M12 16V9.5M15.5 16v-5" />
+            </svg>
+          </span>
+          <span class="obs-nav-text">
+            <span class="obs-nav-label">QA Summary</span>
+            <span class="obs-nav-hint">Feature &amp; release log</span>
+          </span>
+          <span id="badgeSummary" class="obs-nav-count">0</span>
+        </button>
+
+        <button
+          type="button"
+          class="obs-nav-btn"
+          role="tab"
+          aria-selected="false"
+          data-module="bug"
+          data-tooltip="2. QA Bug Report (Alt+2)"
+        >
+          <span class="obs-nav-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="8" y="8" width="8" height="11" rx="4" />
+              <path d="M12 8v11M9.5 6.5 8 4.5M14.5 6.5 16 4.5M4.5 11H8M16 11h3.5M4.5 15H8M16 15h3.5M5.5 7.5 8 9M18.5 7.5 16 9" />
+            </svg>
+          </span>
+          <span class="obs-nav-text">
+            <span class="obs-nav-label">QA Bug Report</span>
+            <span class="obs-nav-hint">Defect &amp; triage tracker</span>
+          </span>
+          <span id="badgeBug" class="obs-nav-count">0</span>
+        </button>
+
+        <button
+          type="button"
+          class="obs-nav-btn"
+          role="tab"
+          aria-selected="false"
+          data-module="testcase"
+          data-tooltip="3. QA Test Case (Alt+3)"
+        >
+          <span class="obs-nav-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 5h10M9 12h10M9 19h10" />
+              <path d="m3.5 5.2 1.4 1.4 2.3-2.6M3.5 12.2l1.4 1.4 2.3-2.6M3.5 19.2l1.4 1.4 2.3-2.6" />
+            </svg>
+          </span>
+          <span class="obs-nav-text">
+            <span class="obs-nav-label">QA Test Case</span>
+            <span class="obs-nav-hint">Suite &amp; execution matrix</span>
+          </span>
+          <span id="badgeTestcase" class="obs-nav-count">0</span>
+        </button>
+      </nav>
+
+      <div class="obs-sidebar-foot">
+        <button type="button" id="btnToggleTheme" class="obs-theme-toggle" title="Ganti tema Midnight / Ivory (Alt+T)" aria-label="Ganti tema gelap atau terang">
+            <svg id="themeIconSun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+            <svg id="themeIconMoon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+            <span id="themeToggleLabel">Midnight</span>
+          </button>
+        <div class="obs-sidebar-meta">
+          <div class="obs-meta-row">
+            <span id="sidebarEnvDot" class="obs-env-dot is-local">Mode Lokal</span>
+            <span style="font-family:'JetBrains Mono',monospace;font-size:10px;">Alt+1/2/3</span>
+          </div>
+          <span id="sidebarEnvHint" style="font-size:10.5px;">Data tersimpan di browser</span>
+        </div>
+        <button type="button" id="btnToggleSidebar" class="obs-collapse-btn" title="Ciutkan / Lebarkan Sidebar (Alt+B)">
+          <svg class="obs-collapse-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+          <span class="obs-collapse-label">Ciutkan Sidebar</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <div class="obs-main">
+
+      <main class="obs-stage" aria-label="Konten Modul QA">
+        <!-- Pane 1: QA Summary -->
+        <section id="pane-summary" class="obs-pane is-active" role="tabpanel" aria-label="QA Summary">
+          <div id="loader-summary" class="obs-loader">
+            <div class="obs-spinner-ring"></div>
+            <span>Menyiapkan QA Summary…</span>
+          </div>
+          <iframe
+            id="frame-summary"
+            class="obs-frame"
+            title="QA Summary &amp; Feature Request"
+            allow="clipboard-read; clipboard-write"
+          ></iframe>
+        </section>
+
+        <!-- Pane 2: QA Bug Report -->
+        <section id="pane-bug" class="obs-pane" role="tabpanel" aria-label="QA Bug Report">
+          <div id="loader-bug" class="obs-loader">
+            <div class="obs-spinner-ring"></div>
+            <span>Menyiapkan QA Bug Report…</span>
+          </div>
+          <iframe
+            id="frame-bug"
+            class="obs-frame"
+            title="QA Bug Report &amp; Local Tracker"
+            allow="clipboard-read; clipboard-write"
+          ></iframe>
+        </section>
+
+        <!-- Pane 3: QA Test Case -->
+        <section id="pane-testcase" class="obs-pane" role="tabpanel" aria-label="QA Test Case">
+          <div id="loader-testcase" class="obs-loader">
+            <div class="obs-spinner-ring"></div>
+            <span>Menyiapkan QA Test Case…</span>
+          </div>
+          <iframe
+            id="frame-testcase"
+            class="obs-frame"
+            title="QA Test Case &amp; Execution"
+            allow="clipboard-read; clipboard-write"
+          ></iframe>
+        </section>
+      </main>
+    </div>
+
+    <!-- MOBILE BOTTOM NAVIGATION -->
+    <nav id="mobileNav" class="obs-bottom-nav" aria-label="Navigasi Bawah QA">
+      <div id="bottomGlowIndicator" class="obs-bottom-glow" aria-hidden="true"></div>
+
+      <button type="button" class="obs-bnav-btn is-active" data-module="summary">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="3.5" width="16" height="17" rx="3" />
+          <path d="M8.5 16v-3.5M12 16V9.5M15.5 16v-5" />
+        </svg>
+        <span>Summary</span>
+        <span id="mbadgeSummary" class="obs-bnav-badge">0</span>
+      </button>
+
+      <button type="button" class="obs-bnav-btn" data-module="bug">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="8" y="8" width="8" height="11" rx="4" />
+          <path d="M12 8v11M9.5 6.5 8 4.5M14.5 6.5 16 4.5M4.5 11H8M16 11h3.5M4.5 15H8M16 15h3.5" />
+        </svg>
+        <span>Bug Report</span>
+        <span id="mbadgeBug" class="obs-bnav-badge">0</span>
+      </button>
+
+      <button type="button" class="obs-bnav-btn" data-module="testcase">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 5h10M9 12h10M9 19h10" />
+          <path d="m3.5 5.2 1.4 1.4 2.3-2.6M3.5 12.2l1.4 1.4 2.3-2.6M3.5 19.2l1.4 1.4 2.3-2.6" />
+        </svg>
+        <span>Test Case</span>
+        <span id="mbadgeTestcase" class="obs-bnav-badge">0</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="obsToast" class="obs-toast" role="status" aria-live="polite"></div>
+
+  <script>
+    /*__GAS_MODULES_INJECT__*/
+  </script>
+  <script>
+    (function () {
+      'use strict';
+
+      /* ===================================================================
+         1. KONFIGURASI SHELL & DETEKSI OTOMATIS LINGKUNGAN
+         =================================================================== */
+      var SHELL_KEYS = {
+        THEME: 'qa_cc_theme_v1',
+        COLLAPSED: 'qa_cc_sidebar_collapsed_v1',
+        ACTIVE: 'qa_cc_active_module_v1'
+      };
+
+      var MODULES = [
+        {
+          id: 'summary',
+          title: 'QA Summary',
+          caption: 'Ringkasan pengujian fitur, catatan error, dan status rilis',
+          file: 'modules/ModSummary.html'
+        },
+        {
+          id: 'bug',
+          title: 'QA Bug Report',
+          caption: 'Pelacakan defect, triase severity, dan laporan siap salin',
+          file: 'modules/ModBugReport.html'
+        },
+        {
+          id: 'testcase',
+          title: 'QA Test Case',
+          caption: 'Matriks skenario uji 17 kolom, eksekusi, dan import/export',
+          file: 'modules/ModTestCase.html'
+        }
+      ];
+
+      function detectEnvironment() {
+        var hasGasRunner = Boolean(
+          typeof window !== 'undefined' &&
+          window.google &&
+          window.google.script &&
+          window.google.script.run
+        );
+        var hasInjected = Boolean(
+          window.__QA_ENV__ === 'gas' &&
+          window.__QA_MODULES__ &&
+          typeof window.__QA_MODULES__ === 'object'
+        );
+        return (hasGasRunner || hasInjected) ? 'gas' : 'local';
+      }
+
+      var ENV = detectEnvironment();
+      var state = {
+        active: 'summary',
+        theme: 'dark',
+        collapsed: false,
+        loaded: { summary: false, bug: false, testcase: false },
+        counts: { summary: 0, bug: 0, testcase: 0 }
+      };
+
+      function byId(id) {
+        return document.getElementById(id);
+      }
+
+      function readPref(key, fallback) {
+        try {
+          var v = localStorage.getItem(key);
+          return v === null ? fallback : v;
+        } catch (_) {
+          return fallback;
+        }
+      }
+
+      function writePref(key, val) {
+        try {
+          localStorage.setItem(key, val);
+        } catch (_) {}
+      }
+
+      var toastTimer = null;
+      function showShellToast(msg) {
+        var el = byId('obsToast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.add('is-show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          el.classList.remove('is-show');
+        }, 2200);
+      }
+
+      /* ===================================================================
+         2. TEMA: MIDNIGHT OBSERVATORY (DARK) & IVORY (LIGHT)
+         =================================================================== */
+      function buildThemePayload() {
+        return {
+          qaDark: state.theme === 'dark',
+          qaCcTheme: state.theme,
+          qaEnv: ENV,
+          qaFont: window.__qaFontPayload ? window.__qaFontPayload() : null
+        };
+      }
+
+      function broadcastThemeToFrame(frame) {
+        if (!frame || !frame.contentWindow) return;
+        try {
+          frame.contentWindow.postMessage(buildThemePayload(), '*');
+        } catch (_) {}
+      }
+
+      function broadcastThemeToAll() {
+        MODULES.forEach(function (m) {
+          broadcastThemeToFrame(byId('frame-' + m.id));
+        });
+      }
+
+      function applyTheme(nextTheme, persist, notify) {
+        state.theme = nextTheme === 'light' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', state.theme);
+
+        var isDark = state.theme === 'dark';
+        var label = byId('themeToggleLabel');
+        var sun = byId('themeIconSun');
+        var moon = byId('themeIconMoon');
+        if (label) label.textContent = isDark ? 'Midnight' : 'Ivory';
+        if (sun) sun.style.display = isDark ? 'none' : 'block';
+        if (moon) moon.style.display = isDark ? 'block' : 'none';
+
+        if (persist) writePref(SHELL_KEYS.THEME, state.theme);
+        broadcastThemeToAll();
+        if (notify) showShellToast(isDark ? 'Mode Midnight Observatory aktif' : 'Mode Ivory aktif');
+      }
+
+      /* ===================================================================
+         3. SIDEBAR COLLAPSE & SLIDING GLOW INDICATOR
+         =================================================================== */
+      function applySidebarCollapsed(collapsed, persist) {
+        state.collapsed = Boolean(collapsed);
+        var shell = byId('obsShell');
+        if (shell) shell.classList.toggle('is-collapsed', state.collapsed);
+        if (persist) writePref(SHELL_KEYS.COLLAPSED, state.collapsed ? '1' : '0');
+        requestAnimationFrame(updateGlowIndicators);
+      }
+
+      function updateGlowIndicators() {
+        var idx = MODULES.findIndex(function (m) { return m.id === state.active; });
+        if (idx < 0) idx = 0;
+
+        /* Desktop vertical light bar */
+        var desktopBtn = document.querySelector('#desktopNav .obs-nav-btn[data-module="' + state.active + '"]');
+        var glow = byId('navGlowIndicator');
+        var nav = byId('desktopNav');
+        if (desktopBtn && glow && nav) {
+          var navRect = nav.getBoundingClientRect();
+          var btnRect = desktopBtn.getBoundingClientRect();
+          if (btnRect.height > 0) {
+            var pad = 8;
+            var y = (btnRect.top - navRect.top) + pad;
+            var h = Math.max(20, btnRect.height - pad * 2);
+            glow.style.height = h + 'px';
+            glow.style.transform = 'translate3d(0,' + y + 'px,0)';
+            glow.style.opacity = '1';
+          }
+        }
+
+        /* Mobile horizontal top light bar */
+        var bGlow = byId('bottomGlowIndicator');
+        if (bGlow) {
+          bGlow.style.transform = 'translate3d(' + (idx * 100) + '%,0,0)';
+        }
+      }
+
+      /* ===================================================================
+         4. MOUNT IFRAMES SEKALI SAJA (TANPA RELOAD SAAT PINDAH MENU)
+         =================================================================== */
+      function mountModuleFrame(mod, forceReload) {
+        var frame = byId('frame-' + mod.id);
+        var loader = byId('loader-' + mod.id);
+        if (!frame) return;
+
+        if (!forceReload && frame.getAttribute('data-mounted') === '1') return;
+
+        state.loaded[mod.id] = false;
+        if (loader) loader.classList.remove('is-done');
+        frame.setAttribute('data-mounted', '1');
+
+        frame.onload = function () {
+          state.loaded[mod.id] = true;
+          if (loader) loader.classList.add('is-done');
+          broadcastThemeToFrame(frame);
+          setTimeout(function () { broadcastThemeToFrame(frame); }, 180);
+        };
+
+        if (ENV === 'gas' && !window.__QA_GITHUB__ && window.__QA_MODULES__ && window.__QA_MODULES__[mod.id]) {
+          frame.srcdoc = window.__QA_MODULES__[mod.id];
+        } else if (ENV === 'gas' && !window.__QA_GITHUB__) {
+          try {
+            window.google.script.run
+              .withSuccessHandler(function (html) { frame.srcdoc = html; })
+              .withFailureHandler(function (err) {
+                var t = loader && loader.querySelector('span');
+                if (t) t.textContent = 'Modul gagal dimuat: ' + ((err && err.message) || err);
+              })
+              .getModuleHtml(mod.id);
+          } catch (e) {
+            var t2 = loader && loader.querySelector('span');
+            if (t2) t2.textContent = 'Modul gagal dimuat: ' + e.message;
+          }
+        } else {
+          frame.src = forceReload ? (mod.file + '?_t=' + Date.now()) : mod.file;
+        }
+      }
+
+      function activateModule(moduleId, persist) {
+        var target = MODULES.find(function (m) { return m.id === moduleId; }) || MODULES[0];
+        state.active = target.id;
+
+        if (persist) writePref(SHELL_KEYS.ACTIVE, target.id);
+
+        /* Update pane visibility (NO reload!) */
+        MODULES.forEach(function (m) {
+          var pane = byId('pane-' + m.id);
+          if (pane) pane.classList.toggle('is-active', m.id === target.id);
+        });
+
+        /* Update desktop & mobile nav buttons */
+        document.querySelectorAll('[data-module]').forEach(function (btn) {
+          var isAct = btn.getAttribute('data-module') === target.id;
+          btn.classList.toggle('is-active', isAct);
+          if (btn.getAttribute('role') === 'tab') {
+            btn.setAttribute('aria-selected', String(isAct));
+          }
+        });
+
+        /* Update topbar heading & accent orb */
+        var titleEl = byId('activeTitle');
+        var capEl = byId('activeCaption');
+        var orbEl = byId('activeOrb');
+        if (titleEl) titleEl.textContent = target.title;
+        if (capEl) capEl.textContent = target.caption;
+        if (orbEl) orbEl.setAttribute('data-accent', target.id);
+
+        /* Ensure iframe is mounted once */
+        mountModuleFrame(target, false);
+        requestAnimationFrame(updateGlowIndicators);
+      }
+
+      /* ===================================================================
+         5. READ-ONLY BADGE COUNTS DARI KEY LOCALSTORAGE ASLI
+         =================================================================== */
+      function setBadgeCount(modId, count) {
+        var num = Number.isFinite(Number(count)) ? Math.max(0, Number(count)) : 0;
+        state.counts[modId] = num;
+        var cap = modId === 'summary' ? 'Summary' : (modId === 'bug' ? 'Bug' : 'Testcase');
+        var dEl = byId('badge' + cap);
+        var mEl = byId('mbadge' + cap);
+        var txt = num > 999 ? '999+' : String(num);
+        if (dEl) dEl.textContent = txt;
+        if (mEl) mEl.textContent = txt;
+      }
+
+      function refreshCountsFromLocalStorage() {
+        try {
+          var sumRaw = localStorage.getItem('qa_summary_tracker_items_v1');
+          if (sumRaw) {
+            var sumArr = JSON.parse(sumRaw);
+            if (Array.isArray(sumArr)) setBadgeCount('summary', sumArr.length);
+          }
+        } catch (_) {}
+
+        try {
+          var bugRaw = localStorage.getItem('qa_bug_tracker_preview_items_v1');
+          if (bugRaw) {
+            var bugArr = JSON.parse(bugRaw);
+            if (Array.isArray(bugArr)) setBadgeCount('bug', bugArr.length);
+          }
+        } catch (_) {}
+
+        try {
+          var tcRaw = localStorage.getItem('qa_tc_tracker_state_v1');
+          if (tcRaw) {
+            var tcObj = JSON.parse(tcRaw);
+            if (tcObj && Array.isArray(tcObj.records)) setBadgeCount('testcase', tcObj.records.length);
+          }
+        } catch (_) {}
+      }
+
+      /* ===================================================================
+         6. JEMBATAN google.script.run + HANDSHAKE TEMA VIA postMessage
+         =================================================================== */
+      var ALLOWED_GAS_METHODS = {
+        getSummarySheetData: true,
+        saveSummaryRowsToSheet: true,
+        updateSingleEnvInSheet: true,
+        updateSingleStatusInSheet: true,
+        deleteSummaryRow: true,
+        
+        getBugReportSheetData: true,
+        applyBugReportChanges: true,
+        getTestCaseSheetData: true,
+        applyTestCaseChanges: true,
+        getAppMeta: true,
+        aiGenerate: true
+      };
+
+      function isKnownChildFrame(win) {
+        return MODULES.some(function (m) {
+          var f = byId('frame-' + m.id);
+          return f && f.contentWindow === win;
+        });
+      }
+
+      function handleGasRpcMessage(sourceWin, data) {
+        var callId = data.callId;
+        var fnName = String(data.fn || '');
+        var args = Array.isArray(data.args) ? data.args : [];
+
+        function reply(ok, payload, errMsg) {
+          try {
+            sourceWin.postMessage({
+              qaGsRes: true,
+              callId: callId,
+              ok: ok,
+              data: ok ? payload : undefined,
+              error: ok ? undefined : String(errMsg || 'Error server Apps Script')
+            }, '*');
+          } catch (_) {}
+        }
+
+        if (!ALLOWED_GAS_METHODS[fnName]) {
+          reply(false, null, 'Fungsi "' + fnName + '" tidak diizinkan oleh bridge.');
+          return;
+        }
+
+        var runner = window.google && window.google.script && window.google.script.run;
+        if (!runner) {
+          reply(false, null, 'google.script.run tidak tersedia di lingkungan ini.');
+          return;
+        }
+
+        try {
+          var call = runner
+            .withSuccessHandler(function (res) { reply(true, res); })
+            .withFailureHandler(function (err) {
+              reply(false, null, (err && err.message) ? err.message : String(err));
+            });
+
+          if (typeof call[fnName] !== 'function') {
+            reply(false, null, 'Fungsi "' + fnName + '" tidak ditemukan di Code.gs.');
+            return;
+          }
+
+          call[fnName].apply(call, args);
+        } catch (err) {
+          reply(false, null, err && err.message ? err.message : String(err));
+        }
+      }
+
+      window.addEventListener('message', function (e) {
+        if (!isKnownChildFrame(e.source)) return;
+        var data = e.data;
+        if (!data || typeof data !== 'object') return;
+
+        /* Handshake saat iframe siap -> kirim tema & lingkungan */
+        if (data.qaReady) {
+          try {
+            e.source.postMessage(buildThemePayload(), '*');
+          } catch (_) {}
+          return;
+        }
+
+        /* Live counter update dari modul */
+        if (data.qaStats && data.qaStats.module) {
+          setBadgeCount(data.qaStats.module, data.qaStats.count);
+          return;
+        }
+
+        /* Jembatan RPC google.script.run dari dalam iframe */
+        if (data.qaGsRun && data.callId) {
+          handleGasRpcMessage(e.source, data);
+        }
+      });
+
+      window.addEventListener('storage', refreshCountsFromLocalStorage);
+
+      /* ===================================================================
+         7. ENVIRONMENT INDICATOR & EVENT BINDINGS
+         =================================================================== */
+      function initEnvIndicators() {
+        var pill = byId('envPill');
+        var pillLabel = byId('envPillLabel');
+        var sDot = byId('sidebarEnvDot');
+        var sHint = byId('sidebarEnvHint');
+        var isGas = ENV === 'gas';
+
+        if (pill) pill.setAttribute('data-env', ENV);
+        if (pillLabel) pillLabel.textContent = isGas ? 'APPS SCRIPT' : 'LOKAL';
+        if (sDot) {
+          sDot.textContent = isGas ? 'Apps Script' : 'Mode Lokal';
+          sDot.classList.toggle('is-local', !isGas);
+        }
+        if (sHint) {
+          sHint.textContent = isGas ? 'Terhubung native ke Sheets' : 'Data tersimpan di browser';
+        }
+      }
+
+      function bindShellEvents() {
+        document.querySelectorAll('[data-module]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var targetId = btn.getAttribute('data-module');
+            if (targetId && targetId !== state.active) {
+              activateModule(targetId, true);
+              refreshCountsFromLocalStorage();
+            }
+          });
+        });
+
+        byId('btnToggleSidebar')?.addEventListener('click', function () {
+          applySidebarCollapsed(!state.collapsed, true);
+        });
+
+        byId('btnToggleTheme')?.addEventListener('click', function () {
+          applyTheme(state.theme === 'dark' ? 'light' : 'dark', true, true);
+        });
+
+        byId('btnReloadActive')?.addEventListener('click', function () {
+          var mod = MODULES.find(function (m) { return m.id === state.active; });
+          if (!mod) return;
+          mountModuleFrame(mod, true);
+          showShellToast('Memuat ulang ' + mod.title + '…');
+        });
+
+        window.addEventListener('resize', function () {
+          requestAnimationFrame(updateGlowIndicators);
+        });
+
+        window.addEventListener('keydown', function (e) {
+          if (!e.altKey || e.ctrlKey || e.metaKey) return;
+          var k = String(e.key || '').toLowerCase();
+          if (k === '1') { e.preventDefault(); activateModule('summary', true); }
+          else if (k === '2') { e.preventDefault(); activateModule('bug', true); }
+          else if (k === '3') { e.preventDefault(); activateModule('testcase', true); }
+          else if (k === 'b') { e.preventDefault(); applySidebarCollapsed(!state.collapsed, true); }
+          else if (k === 't') { e.preventDefault(); applyTheme(state.theme === 'dark' ? 'light' : 'dark', true, true); }
+        });
+      }
+
+      /* ===================================================================
+         8. BOOTSTRAP
+         =================================================================== */
+      function boot() {
+        var savedTheme = readPref(SHELL_KEYS.THEME, 'dark');
+        var savedCollapsed = readPref(SHELL_KEYS.COLLAPSED, '0') === '1';
+        var savedActive = readPref(SHELL_KEYS.ACTIVE, 'summary');
+
+        initEnvIndicators();
+        applyTheme(savedTheme, false, false);
+        applySidebarCollapsed(savedCollapsed, false);
+        bindShellEvents();
+        refreshCountsFromLocalStorage();
+
+        /* Mount modul aktif segera, lalu pre-mount 2 modul lainnya secara halus agar pindah menu instan & form tetap hidup */
+        activateModule(savedActive, false);
+        setTimeout(function () {
+          MODULES.forEach(function (m) {
+            mountModuleFrame(m, false);
+          });
+        }, 350);
+
+        requestAnimationFrame(updateGlowIndicators);
+        setTimeout(updateGlowIndicators, 160);
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot);
+      } else {
+        boot();
+      }
+    })();
+  </script>
+<script>
+(function () {
+  if (window.__qaCursorApply) return;
+  var G = '#f0d9a0', O = '#0b1120';
+  var P = {
+    target: '<circle r="9"/><circle r="1.5"/><path d="M0 -14V-6M0 6V14M-14 0H-6M6 0H14"/>',
+    bug: '<ellipse cy="3" rx="6" ry="8"/><circle cy="-8" r="3"/><path d="M-1.5 -11L-4 -14M1.5 -11L4 -14M-6 -1L-11 -3M6 -1L11 -3M-6 4L-12 4M6 4L12 4M-5 9L-10 12M5 9L10 12M0 -5V11"/>',
+    prompt: '<path d="M-11 -6L-3 0L-11 6M2 8H11"/>',
+    robot: '<rect x="-9" y="-5" width="18" height="14" rx="3"/><path d="M0 -5V-10M-11 1V5M11 1V5"/><circle cy="-11.5" r="1.5"/><circle cx="-3.5" cy="2" r="1.3"/><circle cx="3.5" cy="2" r="1.3"/>',
+    gear: '<circle r="6"/><circle r="2.2"/><path d="M0 -9V-12M0 9V12M-9 0H-12M9 0H12M-6.4 -6.4L-8.5 -8.5M6.4 6.4L8.5 8.5M-6.4 6.4L-8.5 8.5M6.4 -6.4L8.5 -8.5"/>',
+    reticle: '<path d="M-12 -6V-12H-6M6 -12H12V-6M12 6V12H6M-6 12H-12V6"/><circle r="5"/><circle r="1"/>'
+  };
+  window.__qaCursorIcons = P;
+  var TX = 'input:not([type=button]):not([type=submit]):not([type=reset]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):not([type=image]),textarea,[contenteditable=true],[contenteditable=""]';
+  var st, fx, ring, sprite, dots = [], hist = [], mode = 'ring', icon = 'default', move = 'still', live = false, down = false, overText = false, active = false, raf = 0;
+  var pos = { x: -99, y: -99 }, rp = { x: -99, y: -99 }, last = { x: -99, y: -99 }, tilt = 0, spinA = 0;
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)'), coarse = matchMedia('(pointer: coarse)');
+  function inner(k) { return '<g stroke="' + O + '" stroke-width="4.6">' + P[k] + '</g><g stroke="' + G + '" stroke-width="2">' + P[k] + '</g>'; }
+  function svg(k) { return '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="-16 -16 32 32" fill="none" stroke-linecap="round" stroke-linejoin="round">' + inner(k) + '</svg>'; }
+  function uri(k) { return 'url("data:image/svg+xml,' + encodeURIComponent(svg(k)) + '") 16 16, auto'; }
+  function hasRing() { return mode === 'ring' || mode === 'both'; }
+  function hasPulse() { return mode === 'pulse' || mode === 'both'; }
+  function ensureFx() {
+    if (fx) return;
+    fx = document.createElement('div');
+    fx.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2147483647;overflow:hidden;opacity:0;transition:opacity .15s';
+    ring = document.createElement('div');
+    ring.style.cssText = 'position:absolute;left:0;top:0;width:28px;height:28px;margin:-14px 0 0 -14px;border:1.5px solid ' + G + ';border-radius:50%;box-shadow:0 0 0 1px rgba(11,17,34,.55);transition:width .15s,height .15s,margin .15s';
+    fx.appendChild(ring);
+    sprite = document.createElement('div');
+    sprite.style.cssText = 'position:absolute;left:0;top:0;width:32px;height:32px;margin:-16px 0 0 -16px;display:none;will-change:transform';
+    fx.appendChild(sprite);
+    for (var i = 0; i < 9; i++) {
+      var d = document.createElement('div'), s = 11 - i;
+      d.style.cssText = 'position:absolute;left:0;top:0;width:' + s + 'px;height:' + s + 'px;margin:' + (-s / 2) + 'px 0 0 ' + (-s / 2) + 'px;border-radius:50%;background:' + G + ';opacity:' + (0.75 - i * 0.08) + ';box-shadow:0 0 6px ' + G;
+      fx.appendChild(d); dots.push(d);
+    }
+    document.documentElement.appendChild(fx);
+  }
+  function near(t) { return t && t.closest && t.closest('a,button,select,summary,label,[role=button],input,textarea'); }
+  function mm(e) {
+    pos.x = e.clientX; pos.y = e.clientY;
+    fx.style.opacity = 1;
+    overText = !!(e.target && e.target.closest && e.target.closest(TX));
+    var big = near(e.target) ? 38 : 28;
+    ring.style.width = ring.style.height = big + 'px';
+    ring.style.margin = (-big / 2) + 'px 0 0 ' + (-big / 2) + 'px';
+  }
+  function md() {
+    down = true;
+    if (!hasPulse()) return;
+    var r = document.createElement('div');
+    r.style.cssText = 'position:absolute;left:' + pos.x + 'px;top:' + pos.y + 'px;width:36px;height:36px;border:2px solid ' + G + ';border-radius:50%';
+    fx.appendChild(r);
+    var a = r.animate([{ transform: 'translate(-50%,-50%) scale(.2)', opacity: .9 }, { transform: 'translate(-50%,-50%) scale(1.8)', opacity: 0 }], { duration: 520, easing: 'ease-out' });
+    a.onfinish = function () { r.remove(); };
+  }
+  function mu() { down = false; }
+  function ml() { if (fx) fx.style.opacity = 0; }
+  function loop() {
+    raf = requestAnimationFrame(loop);
+    var t = performance.now();
+    rp.x += (pos.x - rp.x) * .2; rp.y += (pos.y - rp.y) * .2;
+    ring.style.display = hasRing() ? 'block' : 'none';
+    ring.style.transform = 'translate(' + rp.x + 'px,' + rp.y + 'px)';
+    var tr = mode === 'trail';
+    hist.unshift({ x: pos.x, y: pos.y }); hist.length = Math.min(hist.length, 24);
+    for (var i = 0; i < dots.length; i++) {
+      var h = hist[i * 2] || pos;
+      dots[i].style.display = tr ? 'block' : 'none';
+      dots[i].style.transform = 'translate(' + h.x + 'px,' + h.y + 'px)';
+    }
+    if (live) {
+      var vx = pos.x - last.x, vy = pos.y - last.y; last.x = pos.x; last.y = pos.y;
+      var sp = Math.min(1, Math.sqrt(vx * vx + vy * vy) / 18), rot = 0, ty = 0, sc = down ? .82 : 1;
+      if (move === 'float') { ty = Math.sin(t / 320) * 3; sc *= 1 + Math.sin(t / 640) * .04; }
+      else if (move === 'tilt') { tilt += (Math.max(-30, Math.min(30, vx * 2.2)) - tilt) * .18; rot = tilt; }
+      else if (move === 'spin') { spinA += .8 + sp * 8; rot = spinA % 360; }
+      else if (move === 'wiggle') { rot = Math.sin(t / 110) * (4 + sp * 14); }
+      sprite.style.display = overText ? 'none' : 'block';
+      sprite.style.transform = 'translate(' + pos.x + 'px,' + (pos.y + ty) + 'px) rotate(' + rot + 'deg) scale(' + sc + ')';
+    } else if (sprite) sprite.style.display = 'none';
+  }
+  function start() {
+    ensureFx();
+    if (active) return;
+    active = true;
+    document.addEventListener('mousemove', mm, { passive: true });
+    document.addEventListener('mousedown', md, true);
+    document.addEventListener('mouseup', mu, true);
+    document.documentElement.addEventListener('mouseleave', ml);
+    loop();
+  }
+  function stop() {
+    if (!active) return;
+    active = false; cancelAnimationFrame(raf);
+    document.removeEventListener('mousemove', mm);
+    document.removeEventListener('mousedown', md, true);
+    document.removeEventListener('mouseup', mu, true);
+    document.documentElement.removeEventListener('mouseleave', ml);
+    if (fx) fx.style.opacity = 0;
+  }
+  window.__qaCursorApply = function (c) {
+    c = c || {};
+    icon = P[c.icon] ? c.icon : 'default';
+    mode = ['off', 'ring', 'trail', 'pulse', 'both'].indexOf(c.anim) >= 0 ? c.anim : 'ring';
+    move = ['still', 'float', 'tilt', 'spin', 'wiggle'].indexOf(c.move) >= 0 ? c.move : 'still';
+    var ok = !reduce.matches && !coarse.matches;
+    live = ok && icon !== 'default' && move !== 'still';
+    if (!st) { st = document.createElement('style'); st.id = 'qaCursorStyle'; document.head.appendChild(st); }
+    st.textContent = icon === 'default' ? '' : 'html,html *{cursor:' + (live ? 'none' : uri(icon)) + ' !important}' + TX + '{cursor:text !important}';
+    if ((mode !== 'off' || live) && ok) { start(); sprite.innerHTML = live ? svg(icon) : ''; } else stop();
+  };
+})();
+
+(function () {
+  var KEY = 'qa_cursor_v1', cfg = { icon: 'default', anim: 'ring', move: 'still' };
+  try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) cfg = { icon: s.icon || 'default', anim: s.anim || 'ring', move: s.move || 'still' }; } catch (e) {}
+  var P = window.__qaCursorIcons;
+  var ICONS = [['default', 'Bawaan', '<path d="M-7 -13V11L-2 6L2 15L5 13.5L1 5H8Z"/>'], ['target', 'Target QA'], ['bug', 'Bug'], ['prompt', 'Prompt'], ['robot', 'Robot'], ['gear', 'Roda gigi'], ['reticle', 'Bidik']];
+  var ANIMS = [['off', 'Mati'], ['ring', 'Cincin mengikuti'], ['trail', 'Jejak cahaya'], ['pulse', 'Denyut klik'], ['both', 'Cincin + denyut']];
+  var MOVES = [['still', 'Diam'], ['float', 'Mengambang'], ['tilt', 'Miring ikut arah'], ['spin', 'Berputar'], ['wiggle', 'Bergoyang']];
+  var FR = ['frame-summary', 'frame-bug', 'frame-testcase'];
+  function send(f) { try { f.contentWindow.postMessage({ qaCursor: cfg }, '*'); } catch (e) {} }
+  function applyAll() {
+    window.__qaCursorApply(cfg);
+    FR.forEach(function (id) { var f = document.getElementById(id); if (f) send(f); });
+    try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) {}
+  }
+  FR.forEach(function (id) {
+    var f = document.getElementById(id);
+    if (f) f.addEventListener('load', function () { send(f); setTimeout(function () { send(f); }, 700); });
+  });
+  var css = document.createElement('style');
+  css.textContent = '#cursorPanel{position:fixed;z-index:60;width:268px;padding:12px;border-radius:14px;background:var(--obs-surface);border:1px solid var(--obs-border-strong);color:var(--obs-text);box-shadow:0 12px 32px rgba(0,0,0,.35)}#cursorPanel[hidden]{display:none}#cursorPanel h4{margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--obs-text-muted)}#cursorPanel .g{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}#cursorPanel .a{display:flex;flex-wrap:wrap;gap:6px}#cursorPanel button{font:inherit;font-size:11px;color:var(--obs-text-soft);background:transparent;border:1px solid var(--obs-border);border-radius:10px;cursor:pointer}#cursorPanel button:hover{background:var(--obs-surface-hover)}#cursorPanel button[aria-pressed=true]{border-color:var(--obs-gold);color:var(--obs-gold-bright);background:var(--obs-gold-soft)}#cursorPanel .g button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px;font-size:10px}#cursorPanel .a button{padding:5px 9px}.obs-shell.is-collapsed .obs-cursor-label{display:none}';
+  document.head.appendChild(css);
+  var foot = document.querySelector('.obs-sidebar-foot'), theme = document.getElementById('btnToggleTheme');
+  var btn = document.createElement('button');
+  btn.type = 'button'; btn.id = 'btnCursor'; btn.className = 'obs-theme-toggle';
+  btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false'); btn.title = 'Pengaturan kursor';
+  btn.innerHTML = '<svg width="15" height="15" viewBox="-16 -16 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M-7 -13V11L-2 6L2 15L5 13.5L1 5H8Z"/></svg><span class="obs-cursor-label">Kursor</span>';
+  foot.insertBefore(btn, theme);
+  var pn = document.createElement('div');
+  pn.id = 'cursorPanel'; pn.hidden = true; pn.setAttribute('role', 'dialog'); pn.setAttribute('aria-label', 'Pengaturan kursor');
+  pn.innerHTML = '<h4>Ikon kursor</h4><div class="g" id="cpI"></div><h4>Animasi</h4><div class="a" id="cpA"></div><h4 style="margin-top:12px">Gerak ikon</h4><div class="a" id="cpM"></div><p style="margin:8px 0 0;font-size:10px;line-height:1.4;color:var(--obs-text-muted)">Gerak ikon berlaku untuk ikon selain Bawaan.</p>';
+  document.body.appendChild(pn);
+  function render() {
+    document.getElementById('cpI').innerHTML = ICONS.map(function (i) {
+      return '<button type="button" data-i="' + i[0] + '" aria-pressed="' + (cfg.icon === i[0]) + '"><svg width="24" height="24" viewBox="-16 -16 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (i[2] || P[i[0]]) + '</svg>' + i[1] + '</button>';
+    }).join('');
+    document.getElementById('cpA').innerHTML = ANIMS.map(function (a) {
+      return '<button type="button" data-a="' + a[0] + '" aria-pressed="' + (cfg.anim === a[0]) + '">' + a[1] + '</button>';
+    }).join('');
+  }
+  function renderM() {
+    document.getElementById('cpM').innerHTML = MOVES.map(function (m) {
+      return '<button type="button" data-m="' + m[0] + '" aria-pressed="' + (cfg.move === m[0]) + '">' + m[1] + '</button>';
+    }).join('');
+  }
+  pn.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.i) cfg.icon = b.dataset.i;
+    if (b.dataset.a) cfg.anim = b.dataset.a;
+    if (b.dataset.m) cfg.move = b.dataset.m;
+    render(); renderM(); applyAll();
+  });
+  function close() { pn.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+  btn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (!pn.hidden) { close(); return; }
+    render(); renderM(); pn.hidden = false; btn.setAttribute('aria-expanded', 'true');
+    var r = btn.getBoundingClientRect();
+    pn.style.left = (r.right + 8) + 'px';
+    pn.style.bottom = Math.max(8, innerHeight - r.bottom) + 'px';
+  });
+  document.addEventListener('click', function (e) { if (!pn.hidden && e.composedPath().indexOf(pn) < 0 && e.composedPath().indexOf(btn) < 0) close(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  applyAll();
+})();
+
+</script>
+<script>
+(function () {
+  var KEY = 'qa_font_v1';
+  var FONTS = [["plus-jakarta-sans","Plus Jakarta Sans","Bawaan","'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif","Plus+Jakarta+Sans:wght@400;500;600;700;800"],["inter","Inter","Netral dan rapi","'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif","Inter:wght@400;500;600;700;800"],["jetbrains-mono","JetBrains Mono","","'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace","JetBrains+Mono:wght@400;500;600;700"],["fira-code","Fira Code","","'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace","Fira+Code:wght@400;500;600;700"],["orbitron","Orbitron","Sci-fi, tegas","'Orbitron', 'Exo 2', sans-serif","Orbitron:wght@400;500;600;700;800"],["exo-2","Exo 2","Futuristik, terbaca","'Exo 2', -apple-system, BlinkMacSystemFont, sans-serif","Exo+2:wght@400;500;600;700;800"],["share-tech-mono","Share Tech Mono","Terminal mesin","'Share Tech Mono', ui-monospace, SFMono-Regular, Menlo, monospace","Share+Tech+Mono"],["space-grotesk","Space Grotesk","Teknis, modern","'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif","Space+Grotesk:wght@400;500;600;700"]];
+  var cur = FONTS[0];
+  try { var k = localStorage.getItem(KEY); FONTS.forEach(function (f) { if (f[0] === k) cur = f; }); } catch (e) {}
+  var FR = ['frame-summary', 'frame-bug', 'frame-testcase'];
+  window.__qaFontPayload = function () { return { key: cur[0], stack: cur[3], href: 'https://fonts.googleapis.com/css2?family=' + cur[4] + '&display=swap' }; };
+  function send(f) { try { f.contentWindow.postMessage({ qaFont: window.__qaFontPayload() }, '*'); } catch (e) {} }
+  function applyAll() {
+    document.documentElement.style.setProperty('--qa-font', cur[3]);
+    document.documentElement.setAttribute('data-qa-font', cur[0]);
+    FR.forEach(function (id) { var f = document.getElementById(id); if (f) send(f); });
+    try { localStorage.setItem(KEY, cur[0]); } catch (e) {}
+  }
+  FR.forEach(function (id) {
+    var f = document.getElementById(id);
+    if (f) f.addEventListener('load', function () { send(f); setTimeout(function () { send(f); }, 700); });
+  });
+  var css = document.createElement('style');
+  css.textContent = '#fontPanel{position:fixed;z-index:60;width:268px;padding:12px;border-radius:14px;background:var(--obs-surface);border:1px solid var(--obs-border-strong);color:var(--obs-text);box-shadow:0 12px 32px rgba(0,0,0,.35)}#fontPanel[hidden]{display:none}#fontPanel h4{margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--obs-text-muted)}#fontPanel button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;margin-bottom:6px;padding:7px 10px;text-align:left;font-size:14px;color:var(--obs-text-soft);background:transparent;border:1px solid var(--obs-border);border-radius:10px;cursor:pointer}#fontPanel button:last-child{margin-bottom:0}#fontPanel button:hover{background:var(--obs-surface-hover)}#fontPanel button[aria-pressed=true]{border-color:var(--obs-gold);color:var(--obs-gold-bright);background:var(--obs-gold-soft)}#fontPanel small{font:inherit;font-size:10px;color:var(--obs-text-muted)}';
+  document.head.appendChild(css);
+  var foot = document.querySelector('.obs-sidebar-foot');
+  var btn = document.createElement('button');
+  btn.type = 'button'; btn.id = 'btnFont'; btn.className = 'obs-theme-toggle';
+  btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false'); btn.title = 'Pengaturan font';
+  btn.innerHTML = '<span aria-hidden="true" style="display:inline-block;width:15px;text-align:center;font-size:13px;font-weight:700;line-height:15px">Aa</span><span class="obs-cursor-label">Font</span>';
+  foot.insertBefore(btn, document.getElementById('btnCursor') || document.getElementById('btnToggleTheme'));
+  var pn = document.createElement('div');
+  pn.id = 'fontPanel'; pn.hidden = true; pn.setAttribute('role', 'dialog'); pn.setAttribute('aria-label', 'Pengaturan font');
+  document.body.appendChild(pn);
+  function render() {
+    pn.innerHTML = '<h4>Font semua modul</h4>' + FONTS.map(function (f) {
+      return '<button type="button" data-f="' + f[0] + '" aria-pressed="' + (cur[0] === f[0]) + '" style="font-family:' + f[3] + '">' + f[1] + (f[2] ? '<small>' + f[2] + '</small>' : '') + '</button>';
+    }).join('');
+  }
+  pn.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    FONTS.forEach(function (f) { if (f[0] === b.dataset.f) cur = f; });
+    render(); applyAll();
+  });
+  function close() { pn.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+  btn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (!pn.hidden) { close(); return; }
+    render(); pn.hidden = false; btn.setAttribute('aria-expanded', 'true');
+    var r = btn.getBoundingClientRect();
+    pn.style.left = (r.right + 8) + 'px';
+    pn.style.bottom = Math.max(8, innerHeight - r.bottom) + 'px';
+  });
+  document.addEventListener('click', function (e) { if (!pn.hidden && e.composedPath().indexOf(pn) < 0 && e.composedPath().indexOf(btn) < 0) close(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  applyAll();
+})();
+</script>
+<script>
+/* Sembunyikan kursor animasi milik sidebar saat mouse masuk ke modul, agar tidak tertinggal di tepi */
+['frame-summary', 'frame-bug', 'frame-testcase'].forEach(function (id) {
+  var f = document.getElementById(id);
+  if (f) f.addEventListener('mouseenter', function () { document.documentElement.dispatchEvent(new Event('mouseleave')); });
+});
+</script>
+<style id="qaLogoMotion">
+/* Animasi logo dan ikon menu */
+.obs-emblem circle { transform-box: view-box; transform-origin: 12px 12px; }
+.obs-emblem circle:nth-of-type(1) { animation: qaSpin 9s linear infinite; }
+.obs-emblem circle:nth-of-type(2) { animation: qaPulse 2.4s ease-in-out infinite; }
+.obs-emblem circle:nth-of-type(3),
+.obs-emblem circle:nth-of-type(4) { animation: qaSpin 5s linear infinite; }
+
+[data-module="summary"] svg path { transform-box: fill-box; transform-origin: 50% 100%; animation: qaBars 2.2s ease-in-out infinite; }
+[data-module="bug"] svg { animation: qaCrawl 1.8s ease-in-out infinite; }
+[data-module="testcase"] svg path:nth-of-type(2) { stroke-dasharray: 6 6; animation: qaCheck 2.6s ease-in-out infinite; }
+
+#themeIconSun { animation: qaSpin 10s linear infinite; }
+#themeIconMoon { animation: qaSwing 3s ease-in-out infinite; }
+
+@keyframes qaSpin { to { transform: rotate(360deg); } }
+@keyframes qaPulse { 50% { transform: scale(1.25); } }
+@keyframes qaBars { 50% { transform: scaleY(.55); } }
+@keyframes qaCrawl { 25% { transform: translateY(-1.5px) rotate(-9deg); } 75% { transform: translateY(1px) rotate(9deg); } }
+@keyframes qaCheck { 0% { stroke-dashoffset: 6; } 35%, 100% { stroke-dashoffset: 0; } }
+@keyframes qaSwing { 50% { transform: rotate(-18deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .obs-emblem circle, [data-module] svg, [data-module] svg path, #themeIconSun, #themeIconMoon { animation: none !important; }
+}
+</style>
+</body>
+</html>

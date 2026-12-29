@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Masuk - QA Command Center</title>
+<style>
+:root{color-scheme:light dark}
+body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;box-sizing:border-box}
+main{width:100%;max-width:340px}
+input,button{width:100%;box-sizing:border-box;padding:11px;margin:5px 0;font-size:15px;border-radius:8px;border:1px solid #8886}
+button{cursor:pointer;background:#2563eb;color:#fff;border:0}
+a{cursor:pointer;color:#3b82f6}
+</style>
+</head>
+<body>
+<main>
+<h2 id="title">Masuk</h2>
+<input id="email" type="email" placeholder="Gmail" autocomplete="username">
+<div id="regBox" hidden><button id="btnOtp">Kirim OTP ke Gmail</button><input id="otp" inputmode="numeric" maxlength="6" placeholder="Kode OTP"></div>
+<input id="pass" type="password" placeholder="Password (min. 8 karakter)">
+<button id="btnGo">Masuk</button>
+<p id="msg" role="status"></p>
+<a id="swap">Daftar / lupa password</a>
+</main>
+<script src="config.js"></script>
+<script>
+var reg = false, $ = function (i) { return document.getElementById(i); };
+function api(fn, args, done) {
+  $('msg').textContent = 'Memproses...';
+  fetch(APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ rpc: fn, args: args }) })
+    .then(function (r) { return r.json(); })
+    .then(function (j) { if (!j.ok) throw new Error(j.error); $('msg').textContent = j.data.message || ''; done(j.data); })
+    .catch(function (e) { $('msg').textContent = e.message; });
+}
+function mode(r) {
+  reg = r; $('regBox').hidden = !r;
+  $('title').textContent = r ? 'Daftar' : 'Masuk';
+  $('btnGo').textContent = r ? 'Simpan password' : 'Masuk';
+  $('swap').textContent = r ? 'Kembali ke Masuk' : 'Daftar / lupa password';
+}
+$('swap').onclick = function () { $('msg').textContent = ''; mode(!reg); };
+$('btnOtp').onclick = function () { api('requestOtp', [$('email').value], function () {}); };
+$('btnGo').onclick = function () {
+  if (reg) return api('register', [$('email').value, $('otp').value, $('pass').value], function () { mode(false); });
+  api('login', [$('email').value, $('pass').value], function (s) {
+    localStorage.setItem('qa_session', JSON.stringify(s)); location.replace('index.html');
+  });
+};
+$('pass').onkeydown = function (e) { if (e.key === 'Enter') $('btnGo').click(); };
+</script>
+</body>
+</html>
