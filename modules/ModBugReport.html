@@ -4421,6 +4421,8 @@
         }
 
         async function postToGoogleSheetsWebApp(payload) {
+          // Kolom Q (Durasi) diisi ARRAYFORMULA di sheet: kirim kosong agar tidak muncul #REF!
+          payload = JSON.parse(JSON.stringify(payload || {}, (key, value) => (key === 'durasi' ? '' : value)));
           if (hasAppsScriptRunner()) {
             const data = await callAppsScriptApplyChanges({ module: 'bug', ...(payload || {}) });
             if (!data || data.ok === false) throw new Error((data && data.error) || 'Apps Script menolak permintaan');
