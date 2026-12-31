@@ -4620,5 +4620,19 @@ tr[data-summary-row-id]>td:first-child{z-index:2;background-color:var(--surface)
   queue();
 })();
 </script>
+<style>
+/* HP: kolom tidak menempel kiri/kanan, supaya isi daftar terlihat */
+@media (max-width: 767px) {
+  header.sticky, #frozenFilterAndScrollBar, #tcStickyBar { position: static !important; }
+  #tcFloatHead { display: none !important; }
+  table .sticky-col-left, table .sticky-col-right, table .sticky-col-cell, table th.sticky, table td.sticky,
+  #mainSummaryTableHead th:first-child, #frozenHeaderRow th:first-child, tr[data-summary-row-id] > td:first-child,
+  table th[class*="left-0"], table td[class*="left-0"], table th[class*="right-0"], table td[class*="right-0"] {
+    left: auto !important;
+    right: auto !important;
+    box-shadow: none !important;
+  }
+}
+</style>
 </body>
 </html>
